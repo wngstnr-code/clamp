@@ -91,7 +91,7 @@ function ClassCard({
           </span>
           <span className="text-ink-2">{seriesLine(series, now)}</span>
         </div>
-        <Button href={`/index/${info.slug}`} variant="secondary">
+        <Button href={`/index/${info.slug}`} variant="secondary-brand">
           Open {info.name}
         </Button>
       </div>
