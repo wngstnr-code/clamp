@@ -54,29 +54,9 @@ function Balance() {
   );
 }
 
-/** True while the page scrolls down past the bar; false on any scroll up and near the top. */
-function useHiddenOnScrollDown() {
-  const [hidden, setHidden] = useState(false);
-  useEffect(() => {
-    let last = window.scrollY;
-    const onScroll = () => {
-      const y = window.scrollY;
-      // a few pixels of slack so a trackpad jitter does not flicker the bar
-      if (y < 80) setHidden(false);
-      else if (y > last + 4) setHidden(true);
-      else if (y < last - 4) setHidden(false);
-      if (Math.abs(y - last) > 4) last = y;
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-  return hidden;
-}
-
 /** Navigation of the app pages: sections in the middle, network and wallet on the right. */
 export function AppNav() {
   const path = usePathname();
-  const hidden = useHiddenOnScrollDown();
   const links = LINKS.map(([label, href]) => {
     // Lock covers both /lock/bill and /lock/revenue.
     const base = href.startsWith("/lock") ? "/lock" : href;
@@ -94,10 +74,6 @@ export function AppNav() {
   });
   return (
     <>
-      {/* Sticks to the top: slides away while scrolling down, comes back on any scroll up. */}
-      <header
-        className={`sticky top-4 z-40 transition-transform duration-300 ease-out motion-reduce:transition-none ${hidden ? "-translate-y-[calc(100%+2rem)]" : ""}`}
-      >
       <nav className="app-nav relative mx-auto flex h-[64px] w-full max-w-[1344px] items-center justify-between gap-4 rounded-full bg-surface py-3 pr-3 pl-6 shadow-[0_8px_24px_rgba(17,19,24,0.06)]">
         <Link
           href="/"
@@ -121,7 +97,6 @@ export function AppNav() {
           <WalletButton />
         </div>
       </nav>
-      </header>
       {/* Phones and tablets: the same links in a row under the bar. */}
       <div className="mx-auto mt-3 flex max-w-[1344px] gap-1 overflow-x-auto text-[15px] font-medium text-ink-2 lg:hidden">
         {links}
