@@ -268,6 +268,14 @@ Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it
 
 ## Session log
 
+### 2026-11-29 02:05 WIB, issue #4 code items (AG)
+
+- Provider tiles hide the letter badge below 640 px, so the name no longer runs under the check mark at 390 px.
+- Phone nav wraps its links instead of a hidden side scroll, so Positions is always visible.
+- `/lock` redirects to `/lock/bill`.
+- `WalletProvider` gets one stable `wallets` array (was a new `[]` each render), the likely cause of the `MaxListenersExceededWarning`; not confirmed with a wallet extension.
+- Checked: `tsc`, `pnpm build`, check-dashes, `/lock/bill` at 390 px in the browser. Still open in #4: the square logo PNG and the 3:1 banner for the submit form.
+
 ### 2026-11-29 01:49 WIB, positions, proof and faucet follow pen.dev (AG)
 
 - Positions (9 · Positions): the page head carries "Worth now" on the right; each lock is a wide card with a status tag (Locked, Settling, Settled), Holds, Paid, Worth now and Ends, the auto-roll Switch, the outcome table (all, half or none of the held claims by where the average ends) and "Close the lock", which first opens a review (sell or redeem, price now, fee, "You receive, at least") before the transaction, or a warning when the lock cannot close yet. Claims table and vault row use the design type; Redeem is a pill button.
