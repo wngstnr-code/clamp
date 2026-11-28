@@ -6,12 +6,25 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import type { PublicKey } from "@solana/web3.js";
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { amount2, micro } from "@/lib/market";
 import { parseAmount, vaultMove } from "@/lib/market-tx";
 import { Icon } from "./icon";
 
 const six = (v: number) => v.toFixed(6);
+
+/** The Warning of the design system (8 · Vault): yellow card, icon, bold title, plain line. */
+function Warning({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div role="status" className="flex gap-4 rounded-[24px] bg-[#fdf3d7] p-5 text-[#5c4300]">
+      <Icon name="triangle-alert" className="size-[22px] shrink-0 text-[#8a6400]" />
+      <div className="flex flex-col gap-1.5">
+        <p className="text-base font-extrabold">{title}</p>
+        <p className="text-sm">{children}</p>
+      </div>
+    </div>
+  );
+}
 
 /** Deposit and withdraw, in every state of the design: no wallet, more than is free, waiting for settlement. */
 export function VaultPanel() {
@@ -25,6 +38,7 @@ export function VaultPanel() {
   const [busy, setBusy] = useState(false);
   const [sig, setSig] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -78,26 +92,31 @@ export function VaultPanel() {
   return (
     <div className="flex flex-col gap-3">
       {waiting && (
-        <div className="flex gap-3 rounded-[18px] bg-[#fdf3d6] px-5 py-4">
-          <Icon name="triangle-alert" className="mt-0.5 size-[18px] shrink-0 text-[#9a6b00]" />
-          <div className="flex flex-col gap-1">
-            <p className="text-[15px] font-bold">Deposits and withdrawals wait a moment</p>
-            <p className="text-sm text-ink-2">
-              A series of the vault has expired. Anyone can settle it; the vault is valued again as soon as it is.
-            </p>
-          </div>
-        </div>
+        <Warning title="Deposits and withdrawals wait a moment">
+          A series of the vault has expired. Anyone can settle it; the vault is valued again as soon as it is.
+        </Warning>
       )}
       {wallet && bal && bal.shares === 0n && !sig && (
-        <section className="flex items-center gap-4 rounded-[28px] bg-surface p-5">
-          <Image src="/landing/clam-vault.jpg" alt="" width={56} height={56} className="size-14 shrink-0 rounded-full object-cover" />
-          <div className="flex flex-col gap-0.5">
-            <p className="font-extrabold">You have no shares yet</p>
-            <p className="text-sm text-ink-2">Deposit tUSDC to fund both sides of every series and earn the trade fees.</p>
-          </div>
+        // 8 · Vault, "No deposit yet": the first view for a new depositor.
+        <section className="flex flex-col items-center gap-3 rounded-[32px] bg-surface p-6 text-center">
+          <Image src="/landing/clam-vault.jpg" alt="" width={96} height={96} className="size-24 rounded-full bg-[#f1e7da] object-cover" />
+          <p className="text-[19px] font-extrabold">You have no shares yet</p>
+          <p className="text-sm text-ink-2">Deposit tUSDC to fund both sides of every series and earn the trade fees.</p>
+          <button
+            onClick={() => {
+              setTab("Deposit");
+              input.current?.focus();
+            }}
+            className="group flex h-12 items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-[22px] text-[15px] font-medium text-white transition-colors hover:bg-brand"
+          >
+            Make a deposit
+            <span className="grid size-9 place-items-center rounded-full bg-white text-ink">
+              <Icon name="arrow-up-right" className="size-[17px]" />
+            </span>
+          </button>
         </section>
       )}
-      <section className="flex flex-col gap-4 rounded-[32px] bg-surface p-5 shadow-[0_12px_32px_rgba(17,19,24,0.06)] md:p-6">
+      <section className="flex flex-col gap-4 rounded-[36px] bg-surface p-5 ring-1 ring-line md:p-6">
         <div role="tablist" className="grid grid-cols-2 gap-1 rounded-full bg-surface-2 p-1">
           {(["Deposit", "Withdraw"] as const).map((t) => (
             <button
@@ -115,23 +134,24 @@ export function VaultPanel() {
             </button>
           ))}
         </div>
-        <label className="flex flex-col gap-2.5">
-          <span className="flex justify-between gap-3">
-            <span className="text-[15px] font-medium">{deposit ? "You deposit" : "You withdraw"}</span>
+        <label
+          className={`flex flex-col gap-2 rounded-[24px] bg-surface-2 px-5 py-4 ring-1 focus-within:ring-2 focus-within:ring-ink ${short ? "ring-down" : "ring-transparent"}`}
+        >
+          <span className="flex justify-between gap-3 text-[13px]">
+            <span className="text-ink-2">{deposit ? "You deposit" : "You withdraw"}</span>
             {bal && (
-              <span className="text-[13px] text-ink-2">
+              <span className="text-muted">
                 {deposit ? `Balance ${amount2(micro(bal.usdc))}` : `Holding ${amount2(micro(bal.shares))}`}
               </span>
             )}
           </span>
-          <span
-            className={`flex items-center gap-3 rounded-[18px] bg-surface-2 px-5 py-4 ring-1 focus-within:ring-2 focus-within:ring-ink ${short ? "ring-down" : "ring-transparent"}`}
-          >
+          <span className="flex items-center justify-between gap-3">
             <input
+              ref={input}
               inputMode="decimal"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              aria-label="Amount"
+              aria-label={deposit ? "You deposit" : "You withdraw"}
               className="w-full min-w-0 bg-transparent font-mono text-[28px] outline-none"
             />
             <span className="shrink-0 rounded-full bg-surface px-3 py-1 text-[13px] font-semibold">{deposit ? "tUSDC" : "shares"}</span>
@@ -139,7 +159,7 @@ export function VaultPanel() {
         </label>
         <div className="flex flex-col gap-2 text-sm">
           {[
-            [deposit ? "You get" : "You receive", waiting ? "waiting for settlement" : outValue === null ? "n/a" : deposit ? `about ${amount2(outValue)} shares` : `about ${amount2(outValue)} tUSDC`],
+            [deposit ? "You get" : "You receive", waiting ? "waiting for settlement" : outValue === null ? "n/a" : deposit ? `${outValue.toFixed(4)} shares` : `${amount2(outValue)} tUSDC`],
             ["Share price", price === null ? "n/a" : six(price)],
             deposit ? ["Fee", "none"] : ["Free in the vault now", `${amount2(micro(vault.idle))} tUSDC`],
           ].map(([k, v]) => (
@@ -150,14 +170,14 @@ export function VaultPanel() {
           ))}
         </div>
         {!wallet ? (
-          <button onClick={() => setVisible(true)} className="h-12 rounded-full bg-ink font-semibold text-white">
+          <button onClick={() => setVisible(true)} className="h-12 rounded-full bg-ink font-semibold text-white transition-colors hover:bg-brand">
             Connect wallet
           </button>
         ) : (
           <button
             onClick={submit}
             disabled={busy || !amount || short || overFree || waiting}
-            className="h-12 rounded-full bg-ink font-semibold text-white disabled:bg-line disabled:text-muted"
+            className="h-12 rounded-full bg-ink font-semibold text-white transition-colors enabled:hover:bg-brand disabled:bg-[#c9cdd6] disabled:text-ink-2"
           >
             {busy
               ? "Waiting for your wallet..."
@@ -174,11 +194,6 @@ export function VaultPanel() {
                       : `Withdraw ${outValue === null ? "" : amount2(outValue)} tUSDC`}
           </button>
         )}
-        {overFree && (
-          <p className="rounded-[14px] bg-[#fdf3d6] px-4 py-3 text-sm">
-            {amount2(micro(vault.idle))} tUSDC is free now. The rest frees up as series settle and are swept back into the vault.
-          </p>
-        )}
         {error && <p className="rounded-[14px] bg-[#fbe7e3] px-4 py-3 text-sm text-down">{error}</p>}
         {sig && (
           <a
@@ -192,10 +207,13 @@ export function VaultPanel() {
             <Icon name="external-link" className="ml-auto size-4" />
           </a>
         )}
+        <p className="text-[13px] text-muted">Shares are rounded down. You can withdraw whenever enough tUSDC is idle.</p>
       </section>
-      <p className="px-2 text-center text-[13px] text-muted">
-        Shares are rounded down. You can withdraw whenever enough tUSDC is idle.
-      </p>
+      {overFree && (
+        <Warning title={`${amount2(micro(vault.idle))} tUSDC is free now`}>
+          The rest frees up as series settle and are swept back into the vault.
+        </Warning>
+      )}
     </div>
   );
 }

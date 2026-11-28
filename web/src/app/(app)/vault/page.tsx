@@ -102,7 +102,7 @@ export default async function VaultPage() {
         <Stat k="In series" v={`${amount2(micro(inSeries))} tUSDC`} note={`${parts.length} active series`} />
       </div>
 
-      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_440px]">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_480px]">
         <section className="flex flex-col gap-5 rounded-[32px] bg-surface p-6 md:p-9">
           <h2 className="text-[22px] font-extrabold">Where the money sits</h2>
           {total > 0n && (
