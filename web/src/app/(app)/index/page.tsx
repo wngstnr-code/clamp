@@ -82,7 +82,7 @@ function ClassCard({
       ) : (
         <p className="text-sm text-ink-2">History is not available right now.</p>
       )}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-t border-line pt-5">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-4 border-t border-line pt-5 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="flex flex-col gap-1 text-sm">
           <span className="font-bold">
             {latest
