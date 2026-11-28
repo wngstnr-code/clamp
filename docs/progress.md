@@ -268,6 +268,12 @@ Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it
 
 ## Session log
 
+### 2026-11-29 01:31 WIB, vault notes from issue #5 (AG)
+
+- Vault previews round down like the program: withdraw 100 shares at 1.000256 shows 100.02 tUSDC (was 100.03), deposit 100 tUSDC shows 99.9744 shares; the withdraw button label too.
+- "Where the money sits" at phone width: the small note hides below 640 px and the number columns narrow, so series names no longer wrap word by word.
+- Checked: `tsc`, check-dashes, the rounding helper on sample values. Not tried in a browser.
+
 ### 2026-11-29 01:26 WIB, issue #5 fixed (AG)
 
 - The index pages moved from `/index` to `/prices` (and `/prices/[class]`): a route named `index` wrote the same `index.html` as the home page in `next build`, so the live site showed the wrong page on `/` or `/index`. All 10 links updated, nav label stays "Index", `/index` and `/index/:class` redirect (308) to the new paths. `architecture.md` lists the new route.
