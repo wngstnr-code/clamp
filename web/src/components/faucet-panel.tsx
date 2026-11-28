@@ -154,20 +154,36 @@ export function FaucetPanel() {
 
       {!publicKey ? (
         <div className="flex flex-col gap-2">
-          <button onClick={() => setVisible(true)} className="h-12 w-fit rounded-full bg-ink px-6 font-semibold text-white">
+          <button
+            onClick={() => setVisible(true)}
+            className="group flex h-12 w-fit items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-[22px] text-[15px] font-medium text-white transition-colors hover:bg-brand"
+          >
             Connect wallet
+            <span className="grid size-9 place-items-center rounded-full bg-white text-ink">
+              <Icon name="arrow-up-right" className="size-[17px]" />
+            </span>
           </button>
           <p className="text-sm text-ink-2">Tokens go to the connected wallet. Phantom, Solflare and Backpack work.</p>
         </div>
       ) : noSol ? (
-        <div className="flex flex-col gap-3 rounded-[18px] bg-[#fdf3d6] p-5">
-          <p className="flex items-center gap-2 font-bold">
-            <Icon name="triangle-alert" className="size-4 text-[#9a6b00]" />
-            This wallet has no devnet SOL
-          </p>
-          <p className="text-sm text-ink-2">The claim needs a tiny SOL fee. Get devnet SOL from the Solana faucet and try again.</p>
-          <a href={SOL_FAUCET} target="_blank" rel="noreferrer" className="w-fit text-sm font-semibold text-brand">
+        <div className="flex flex-col gap-4">
+          <div role="status" className="flex gap-4 rounded-[24px] bg-[#fdf3d7] p-5 text-[#5c4300]">
+            <Icon name="triangle-alert" className="size-[22px] shrink-0 text-[#8a6400]" />
+            <div className="flex flex-col gap-1.5">
+              <p className="text-base font-extrabold">This wallet has no devnet SOL</p>
+              <p className="text-sm">The claim needs a tiny SOL fee. Get devnet SOL from the Solana faucet and try again.</p>
+            </div>
+          </div>
+          <a
+            href={SOL_FAUCET}
+            target="_blank"
+            rel="noreferrer"
+            className="group flex h-12 w-fit items-center gap-3 rounded-full bg-surface py-1.5 pr-1.5 pl-[22px] text-[15px] font-medium ring-1 ring-line transition-colors hover:bg-ink hover:text-white hover:ring-ink"
+          >
             Open the Solana faucet
+            <span className="grid size-9 place-items-center rounded-full bg-ink text-white group-hover:bg-white group-hover:text-ink">
+              <Icon name="arrow-up-right" className="size-[17px]" />
+            </span>
           </a>
         </div>
       ) : cooling ? (
