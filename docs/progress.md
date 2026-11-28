@@ -118,7 +118,7 @@ The docs rely on these. Write the result here and fix the docs if the answer is 
 | M3 Bill Lock | Wangsit part **done 2026-11-28**: lock instructions, deploy, SDK, bill proxy and parser, and the done-when with a real Vast.ai bill (read with a read-only key, a lock sized from it opened and closed on devnet). AG part wired 2026-11-28 23:40 WIB (`open_lock` from the pages, bill read by key, locks in Positions), simulated on devnet, not yet signed from a real wallet. |
 | M4 Vault complete | Wangsit part done 2026-11-27 (tests and devnet check, the program code was already there from M2). AG part open (vault page). |
 | M5 Revenue Lock | Wangsit part done in code 2026-11-27 (earnings proxy and parser, tests with a fake provider). Not tried with a host account: no pilot owner yet, so the done-when uses hours typed in by the owner. AG part open (Revenue Lock page). |
-| M6 Proof, SDK, auto-roll, Nosana | Wangsit part done in code 2026-11-27: `roll_lock` with tests, roll step in the tick, `verifySettlement` (14 of 14 settled devnet series match), Nosana earnings (read live), SDK readme. Deployed to devnet 2026-11-27 (hash `24dcd469...`). AG part open (proof page, auto-roll switch, Nosana in Revenue Lock). |
+| M6 Proof, SDK, auto-roll, Nosana | Wangsit part **done 2026-11-28**: code, deploy and the done-when (a lock rolled into the next series by the tick at 23:47 WIB). AG part done 2026-11-28 (proof page with `verifySettlement`, auto-roll switch, Nosana earnings). |
 | M7 Submission                    | not started                                                                                                                                                                                                                      |
 
 
@@ -266,6 +266,12 @@ Checked: `anchor build`, 89 Rust tests, 74 SDK tests, 23 backend tests, clippy, 
 Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it must be public before the deadline).
 
 ## Session log
+
+### 2026-11-28 23:47 WIB, M6 done-when met: a lock rolled on its own (Wangsit)
+
+- RTX 4090 daily seq 9 expired at 23:45:31 WIB and settled by the crank at avg $0.3518, UP 0.449758. Seq 10 (`9aa33agCoPgUDLqJWh4qr7vShN2byfkudzPSDnW7pSUr`, band $0.2841 to $0.4261) was created and seeded in the same tick.
+- The roll step rolled test user 1's auto-roll lock `8s8WQq8M...` (crank log `crank:roll`, tx `3RYNybARSUmdEe5mtxLwxvJaegUHy3UZUUPYsXTZLbDApKuw53pzxtyMPzeJ3Dfk2wYy3it6oEbQo5C6ZzvB4yHN`): 10.826215 UP redeemed for about 4.869 tUSDC, the new lock `8RcRiYPF9QRh8CT2nGRPRZWypkptdVHpZeRqLMs5GcQm` holds 0.568132 UP (4 hours x band width 0.142, D-063) for 0.273896 tUSDC, the rest went back to the owner, `hours` 4 and auto-roll on kept. **M6 done-when met.**
+
 
 ### 2026-11-28 late, web app live and repo About (Wangsit)
 
