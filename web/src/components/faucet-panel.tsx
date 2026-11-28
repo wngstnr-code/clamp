@@ -186,6 +186,9 @@ export function FaucetPanel() {
             </span>
           </a>
         </div>
+      ) : cooling && sig ? (
+        // Just claimed (11 · Faucet, Claimed): the toast above says it, one line says when the next claim opens.
+        <p className="text-sm text-ink-2">Next claim in {wait(next! - now)}.</p>
       ) : cooling ? (
         <div className="flex flex-col gap-2">
           <p className="flex items-center gap-2 font-bold">
