@@ -19,7 +19,8 @@ export const LATE_AFTER_S = 40 * 60;
 export type UpdateSource = { id: number; price: number; weight: number; capacity: number };
 export type Update = { ts: number; price: number; reporters: number; sources: UpdateSource[]; signature: string };
 export type Tick = { ts: number; sourceId: number; rawUrl: string | null };
-export type OpenSeries = { kind: number; closeTs: number };
+/** An open series; lower and upper are its band in USD per GPU-hour. */
+export type OpenSeries = { kind: number; closeTs: number; lower: number; upper: number };
 
 const SUPA_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPA_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -94,10 +95,10 @@ export async function readTicks(classId: number, from: number, to: number): Prom
 
 /** Series of a class that still trade (not settled, not closed yet). */
 export async function readOpenSeries(classId: number, now: number): Promise<OpenSeries[] | null> {
-  const rows = await supa<{ kind: number; close_ts: string }[]>(
-    `series?select=kind,close_ts&class_id=eq.${classId}&settled=eq.false&close_ts=gt.${iso(now)}&order=close_ts.asc`,
+  const rows = await supa<{ kind: number; close_ts: string; lower: number; upper: number }[]>(
+    `series?select=kind,close_ts,lower,upper&class_id=eq.${classId}&settled=eq.false&close_ts=gt.${iso(now)}&order=close_ts.asc`,
   );
-  return rows?.map((r) => ({ kind: r.kind, closeTs: unix(r.close_ts) })) ?? null;
+  return rows?.map((r) => ({ kind: r.kind, closeTs: unix(r.close_ts), lower: Number(r.lower) / 1e6, upper: Number(r.upper) / 1e6 })) ?? null;
 }
 
 /** How many reporters are registered for a class, and how many must agree. Null when the chain cannot be read. */
