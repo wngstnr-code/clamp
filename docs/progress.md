@@ -33,6 +33,13 @@ Updated 2026-11-27 late. Code of M3 to M6 is done, deployed and pushed; M0 to M2
 
 ### AG (web app)
 
+Updated 2026-11-28 23:40 WIB. Issue #3 wired (session log). Next, in order:
+
+1. AG opens one real lock from their own browser wallet (Bill Lock, typed numbers or a Vast.ai key), checks it in Positions, then closes it or moves the claims out. Only simulated on devnet so far.
+2. Proof page: use `verifySettlement` (issue #3, last item). Not done yet.
+3. Revenue Lock: Nosana earnings (M6 AG part). Not done; owners type their numbers.
+4. Visual check and revisions, phone width included.
+
 1. ~~Scaffold `web/` and connect a devnet wallet~~ (done 2026-11-19, committed 2026-11-20): Next.js 16, Tailwind 4, wallet adapter with Wallet Standard, header with a devnet badge, home page with the wallet's live SOL and tUSDC balances. Build and typecheck pass. Packages in D-060 (proposed, waiting for AG). Not tested yet with a real wallet extension: AG checks connect in their own browser. AG has no root `.env` yet: ask Wangsit for the public values (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, RPC) before the index page.
 2. Next: the index page (M1 AG), see below. Pre-built M3+ work waits for the hackathon window before it is committed (Wangsit's rule, 2026-11-19);.
 3. Start the index page from the real program interface (ready since 2026-11-18, M1 stage 2). What is final for the index pages:
@@ -109,7 +116,7 @@ The docs rely on these. Write the result here and fix the docs if the answer is 
 | M0 Setup                         | Wangsit part done 2026-11-18 (toolchain, repo, programs, keypairs, verifiable build, Supabase). AG part done 2026-11-19 in code (scaffold `web/`, wallet, D-060 proposed), wallet connect not yet checked with a real extension. |
 | M1 Index live                    | Wangsit part done 2026-11-18 (index on devnet, three reporters, quorum 2, every 15 minutes). AG part open (index pages).                                                                                                         |
 | M2 Claim market                  | Wangsit part done 2026-11-19: the first daily series went from creation to settlement, sweep and redeem with real devnet transactions, all by the crank except the user trades. AG part open (faucet and market pages).          |
-| M3 Bill Lock | Wangsit part **done 2026-11-28**: lock instructions, deploy, SDK, bill proxy and parser, and the done-when with a real Vast.ai bill (read with a read-only key, a lock sized from it opened and closed on devnet). AG part open (issue #3: the web pages do not call `open_lock` yet). |
+| M3 Bill Lock | Wangsit part **done 2026-11-28**: lock instructions, deploy, SDK, bill proxy and parser, and the done-when with a real Vast.ai bill (read with a read-only key, a lock sized from it opened and closed on devnet). AG part wired 2026-11-28 23:40 WIB (`open_lock` from the pages, bill read by key, locks in Positions), simulated on devnet, not yet signed from a real wallet. |
 | M4 Vault complete | Wangsit part done 2026-11-27 (tests and devnet check, the program code was already there from M2). AG part open (vault page). |
 | M5 Revenue Lock | Wangsit part done in code 2026-11-27 (earnings proxy and parser, tests with a fake provider). Not tried with a host account: no pilot owner yet, so the done-when uses hours typed in by the owner. AG part open (Revenue Lock page). |
 | M6 Proof, SDK, auto-roll, Nosana | Wangsit part done in code 2026-11-27: `roll_lock` with tests, roll step in the tick, `verifySettlement` (14 of 14 settled devnet series match), Nosana earnings (read live), SDK readme. Deployed to devnet 2026-11-27 (hash `24dcd469...`). AG part open (proof page, auto-roll switch, Nosana in Revenue Lock). |
@@ -259,6 +266,14 @@ Checked: `anchor build`, 89 Rust tests, 74 SDK tests, 23 backend tests, clippy, 
 Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it must be public before the deadline).
 
 ## Session log
+
+### 2026-11-28 23:40 WIB, lock pages use the lock instructions (AG, issue #3)
+
+- `web/src/lib/market-tx.ts`: `openLock`, `closeLock` (rent payer from the lock), `withdrawLockClaims`, `setAutoRoll`, account lists as `backend/src/series-cli.ts`.
+- Bill Lock and Revenue Lock call `open_lock` (claims go to the lock's escrow), sized with `lockSizeFromBill` (stored hours = a full period, D-063), `ref_rate` = the user's rate, an auto-roll checkbox. The "not live yet" notes are gone.
+- Bill Lock reads the bill with a read-only Vast.ai or RunPod key through `POST /bill/{provider}` (`NEXT_PUBLIC_BACKEND_URL`, default the live backend), parsed with `parseVastBill` / `parseRunpodBill`. Ended instances without a GPU name count only when the user ticks "count them as 1x <class>". The key is cleared after a read. Typed numbers stay as the fallback. Revenue Lock stays typed (A18).
+- Positions lists the wallet's locks (`getLocks`, `lockValueNow`) with close (sell 1% slippage, redeem exact), move claims to wallet, and the auto-roll switch. Lock value counts in "Worth now".
+- Checked: `tsc`, `next build`, check-dashes; the four transactions simulated on devnet from the same code with an unsigned wallet: `open_lock`, `set_auto_roll`, `withdraw_lock_claims` OK, `close_lock` refused with `LockWaitsForSettlement` as expected (the UI disables close then). Bad key gives a clear error through the live proxy. No horizontal scroll at 375 px. Not done: a signed transaction from a real wallet, `verifySettlement` on the proof page, `parseBillFile`.
 
 ### 2026-11-28 15:35 WIB, M3 done-when met with a real bill (Wangsit)
 
