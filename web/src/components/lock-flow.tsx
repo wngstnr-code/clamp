@@ -327,10 +327,10 @@ export function LockFlow({ side }: { side: Side }) {
               href={`https://explorer.solana.com/tx/${done.sig}?cluster=devnet`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-12 items-center gap-3 rounded-full bg-surface py-1.5 pr-1.5 pl-[22px] text-[15px] font-medium ring-1 ring-line"
+              className="group inline-flex h-12 items-center gap-3 rounded-full bg-surface py-1.5 pr-1.5 pl-[22px] text-[15px] font-medium ring-1 ring-line transition-colors hover:bg-ink hover:text-white hover:ring-ink"
             >
               View transaction
-              <span className="grid size-9 place-items-center rounded-full bg-ink text-white">
+              <span className="grid size-9 place-items-center rounded-full bg-ink text-white transition-colors group-hover:bg-white group-hover:text-ink">
                 <Icon name="arrow-up-right" className="size-[17px]" />
               </span>
             </a>
@@ -504,7 +504,7 @@ export function LockFlow({ side }: { side: Side }) {
             className="rounded-[18px] bg-surface-2 px-5 py-3 font-mono text-2xl outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-ink"
           />
         </label>
-        <button className="flex h-12 w-fit items-center gap-3 rounded-full bg-brand py-1.5 pr-1.5 pl-[22px] font-medium text-white hover:bg-brand-deep">
+        <button className="flex h-12 w-fit items-center gap-3 rounded-full bg-brand py-1.5 pr-1.5 pl-[22px] font-medium text-white transition-colors hover:bg-brand-deep">
           Review the lock
           <span className="grid size-9 place-items-center rounded-full bg-white text-ink">
             <Icon name="arrow-up-right" className="size-[17px]" />
@@ -600,7 +600,7 @@ export function LockFlow({ side }: { side: Side }) {
             </p>
             <button
               disabled={reading || !field.trim()}
-              className="flex h-12 w-fit items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-[22px] text-[15px] font-medium text-white disabled:bg-line disabled:text-muted"
+              className="flex h-12 w-fit items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-[22px] text-[15px] font-medium text-white transition-colors enabled:hover:bg-brand disabled:bg-line disabled:text-muted"
             >
               {reading ? (bill ? "Reading your bill..." : "Reading the job history...") : bill ? "Read my bill" : "Read my earnings"}
               <span className="grid size-9 place-items-center rounded-full bg-white text-ink">

@@ -182,7 +182,7 @@ export function FaucetPanel() {
         <button
           onClick={claim}
           disabled={busy || !info}
-          className="flex h-12 w-fit items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-[22px] font-medium text-white disabled:opacity-60"
+          className="flex h-12 w-fit items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-[22px] font-medium text-white transition-colors enabled:hover:bg-brand disabled:opacity-60"
         >
           {busy ? "Waiting for your wallet..." : "Claim 1,000 tUSDC"}
           <span className="grid size-9 place-items-center rounded-full bg-white text-ink">
