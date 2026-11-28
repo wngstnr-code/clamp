@@ -517,7 +517,7 @@ export function LockFlow({ side }: { side: Side }) {
     const pickable = (which: "connect" | "other") => ({
       onPointerDown: () => setPath(which),
       onFocus: () => setPath(which),
-      className: `flex flex-col gap-4 rounded-[36px] bg-surface p-6 transition-opacity md:p-7 ${path === which ? "ring-2 ring-ink" : "opacity-70 hover:opacity-100"}`,
+      className: `flex flex-col gap-4 rounded-[36px] bg-surface p-6 transition-opacity md:p-7 ${path === which ? "ring-2 ring-ink" : "cursor-pointer opacity-70 hover:opacity-100"}`,
     });
 
     return (

@@ -43,6 +43,13 @@ body {
       transform: none;
     }
   }
+  /* Tailwind 4 gives buttons the default arrow: every clickable control shows the hand instead. */
+  :is(button, [role="button"], [role="switch"], [role="radio"], summary, select, label:has(input[type="checkbox"]), label:has(input[type="file"]), input[type="checkbox"], input[type="date"]):not(:disabled) {
+    cursor: pointer;
+  }
+  :is(button, select, input):disabled {
+    cursor: not-allowed;
+  }
 }
 
 /* The wallet adapter button, restyled as a pill that matches the app nav. */
