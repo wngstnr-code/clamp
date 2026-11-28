@@ -33,12 +33,11 @@ Updated 2026-11-27 late. Code of M3 to M6 is done, deployed and pushed; M0 to M2
 
 ### AG (web app)
 
-Updated 2026-11-28 23:40 WIB. Issue #3 wired (session log). Next, in order:
+Updated 2026-11-29 00:40 WIB. Issue #3 done, plus Nosana earnings and bill files (session log). Next, in order:
 
-1. AG opens one real lock from their own browser wallet (Bill Lock, typed numbers or a Vast.ai key), checks it in Positions, then closes it or moves the claims out. Only simulated on devnet so far.
-2. Proof page: use `verifySettlement` (issue #3, last item). Not done yet.
-3. Revenue Lock: Nosana earnings (M6 AG part). Not done; owners type their numbers.
-4. Visual check and revisions, phone width included.
+1. Deploy `web/` on Vercel (root `web`, the four `NEXT_PUBLIC_` values), then record the live link here and in `build-and-deploy.md`.
+2. AG opens one real lock from their own browser wallet, checks it in Positions, then closes it or moves the claims out. Only simulated on devnet so far.
+3. Visual check of the live site, phone width included; screenshots; demo video.
 
 1. ~~Scaffold `web/` and connect a devnet wallet~~ (done 2026-11-19, committed 2026-11-20): Next.js 16, Tailwind 4, wallet adapter with Wallet Standard, header with a devnet badge, home page with the wallet's live SOL and tUSDC balances. Build and typecheck pass. Packages in D-060 (proposed, waiting for AG). Not tested yet with a real wallet extension: AG checks connect in their own browser. AG has no root `.env` yet: ask Wangsit for the public values (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, RPC) before the index page.
 2. Next: the index page (M1 AG), see below. Pre-built M3+ work waits for the hackathon window before it is committed (Wangsit's rule, 2026-11-19);.
@@ -266,6 +265,14 @@ Checked: `anchor build`, 89 Rust tests, 74 SDK tests, 23 backend tests, clippy, 
 Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it must be public before the deadline).
 
 ## Session log
+
+### 2026-11-29 00:40 WIB, proof check, Nosana earnings, bill files (AG)
+
+- Proof page uses `verifySettlement` (same steps as `settle_series`, plus the start snapshot as a fourth check). Checked on the newest and the oldest settled devnet series: 4 of 4 match. `history_gone` and `not_settled` get a plain message.
+- Revenue Lock reads Nosana host earnings from a node address (`getNosanaEarnings`, no key): checked with a real public node (RTX 4090, 68.9 GPU-hours in 30 days) through to the review step. Failed jobs and a cut-off history are shown as such.
+- Found: `GET https://api.nosana.com/api/markets/` sends no `Access-Control-Allow-Origin` (the jobs list does), so the SDK comment "the API allows browser origins" holds only for jobs. The web app passes `fetchJson` and reads the markets list through its own route `web/src/app/api/nosana-markets/route.ts` (public data, cached 1 h). The SDK is unchanged; Wangsit may want to fix the comment.
+- Bill Lock accepts a bill file (`parseBillFile`, in the browser only). A raw provider file asks for its first and last day; lines without a GPU name count only when the user ticks them. Checked with a non-JSON file (clear error) and a raw Vast.ai charges array.
+- Checked: `tsc`, `next build`, check-dashes.
 
 ### 2026-11-28 23:40 WIB, lock pages use the lock instructions (AG, issue #3)
 
