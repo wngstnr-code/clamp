@@ -97,8 +97,8 @@ export function AppNav() {
           <WalletButton />
         </div>
       </nav>
-      {/* Phones and tablets: the same links in a row under the bar. */}
-      <div className="mx-auto mt-3 flex max-w-[1344px] gap-1 overflow-x-auto text-[15px] font-medium text-ink-2 lg:hidden">
+      {/* Phones and tablets: the same links under the bar, wrapped so none is hidden. */}
+      <div className="mx-auto mt-3 flex max-w-[1344px] flex-wrap justify-center gap-1 text-[15px] font-medium text-ink-2 lg:hidden">
         {links}
       </div>
     </>
