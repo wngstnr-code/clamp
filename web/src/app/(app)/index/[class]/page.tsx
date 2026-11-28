@@ -1,21 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Bars } from "@/components/bars";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
+import { StepChart } from "@/components/step-chart";
 import { BigPrice, changeText, Notice, ProviderMark } from "@/components/index-parts";
 import {
-  bucket,
   change,
   classBySlug,
   CLASSES,
-  dayMonth,
   explorerTx,
   hhmm,
   LATE_AFTER_S,
   notAnswering,
   readLatestUpdates,
+  readOpenSeries,
   readReporters,
   readTicks,
   readUpdates,
@@ -29,10 +28,9 @@ import { readIndex, usd4 } from "@/lib/live-index";
 type Props = { params: Promise<{ class: string }>; searchParams: Promise<{ range?: string; rows?: string }> };
 
 const HOUR = 3600;
-// One bar per half hour over a day, one per four hours over a week.
 const RANGES = {
-  "24h": { label: "24h", title: "Last 24 hours", span: 24 * HOUR, bars: 48, per: "half hour" },
-  "7d": { label: "7 days", title: "Last 7 days", span: 7 * 24 * HOUR, bars: 42, per: "four hours" },
+  "24h": { label: "24h", title: "last 24 hours", span: 24 * HOUR },
+  "7d": { label: "7 days", title: "last 7 days", span: 7 * 24 * HOUR },
 } as const;
 type RangeKey = keyof typeof RANGES;
 
@@ -66,13 +64,17 @@ export default async function ClassIndexPage({ params, searchParams }: Props) {
   const rows = sp.rows === "50" ? 50 : 10;
   const now = Math.floor(Date.now() / 1000);
 
-  const [index, history, day, recent, reporters] = await Promise.all([
+  const [index, history, day, recent, reporters, open] = await Promise.all([
     readIndex(info.id),
     readUpdates(info.id, now - range.span, 2000),
     rangeKey === "24h" ? null : readUpdates(info.id, now - 24 * HOUR),
     readLatestUpdates(info.id, rows),
     readReporters(info.id),
+    readOpenSeries(info.id, now),
   ]);
+  // The band drawn on the chart: the open weekly series, else the open daily one.
+  const shown = open?.find((x) => x.kind === 1) ?? open?.find((x) => x.kind === 0);
+  const band = shown ? { lower: shown.lower, upper: shown.upper, name: shown.kind === 1 ? "weekly" : "daily" } : null;
   const last24 = rangeKey === "24h" ? history : day;
   const ticks = recent?.length ? await readTicks(info.id, recent.at(-1)!.ts - 15 * 60, recent[0]!.ts) : null;
   const latest = recent?.[0];
@@ -80,9 +82,6 @@ export default async function ClassIndexPage({ params, searchParams }: Props) {
   const late = index !== null && now - index.ts > LATE_AFTER_S;
   const quiet = notAnswering(last24 ?? recent ?? []);
   const prices = history?.map((u) => u.price) ?? [];
-  const xTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => now - range.span + f * range.span);
-  const values = history ? bucket(history, now - range.span, now, range.bars) : [];
-  const seen = values.filter((v): v is number => v !== null);
 
   return (
     <>
@@ -133,51 +132,39 @@ export default async function ClassIndexPage({ params, searchParams }: Props) {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_440px]">
         <section className="flex flex-col gap-5 rounded-[36px] bg-surface p-6 md:p-9">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-[22px] font-extrabold">{range.title}</h2>
-            <nav aria-label="Time range" className="flex gap-1 rounded-full bg-surface-2 p-1">
-              {(Object.keys(RANGES) as RangeKey[]).map((k) => (
-                <Link
-                  key={k}
-                  href={k === "24h" ? `/index/${info.slug}` : `/index/${info.slug}?range=${k}`}
-                  scroll={false}
-                  aria-current={k === rangeKey ? "page" : undefined}
-                  className={`rounded-full px-4 py-2 text-sm font-semibold ${k === rangeKey ? "bg-ink text-white" : "text-ink-2 hover:text-ink"}`}
-                >
-                  {RANGES[k].label}
-                </Link>
-              ))}
-            </nav>
-          </div>
-          {seen.length ? (
-            <>
-              <div className="flex gap-4">
-                <div className="flex h-[300px] w-14 shrink-0 flex-col justify-between font-mono text-xs text-muted">
-                  {/* A flat index gets one label, not the same number three times. */}
-                  <span>{Math.max(...seen) > Math.min(...seen) ? usd4(Math.max(...seen)) : ""}</span>
-                  <span>{usd4((Math.max(...seen) + Math.min(...seen)) / 2)}</span>
-                  <span>{Math.max(...seen) > Math.min(...seen) ? usd4(Math.min(...seen)) : ""}</span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <Bars
-                    values={values}
-                    height="h-[300px]"
-                    gap={3}
-                    label={`${info.name} index, one bar per ${range.per}, ${range.title.toLowerCase()}`}
-                  />
-                </div>
-              </div>
-              <div className="flex justify-between pl-[72px] text-[13px] text-muted">
-                {xTicks.map((t, i) => (
-                  <span key={t}>
-                    {i === 4 ? "now" : rangeKey === "24h" ? `${hhmm(t)}` : dayMonth(t)}
-                  </span>
+            <h2 className="text-[22px] font-extrabold">
+              {info.name}, {range.title}
+            </h2>
+            <div className="flex flex-wrap items-center gap-4">
+              {prices.length > 0 && (
+                <span className="text-sm text-ink-2">
+                  Low {usd4(Math.min(...prices))}, high {usd4(Math.max(...prices))}, now {usd4(index?.price ?? prices[0]!)}
+                </span>
+              )}
+              <nav aria-label="Time range" className="flex gap-1 rounded-full bg-surface-2 p-1">
+                {(Object.keys(RANGES) as RangeKey[]).map((k) => (
+                  <Link
+                    key={k}
+                    href={k === "24h" ? `/index/${info.slug}` : `/index/${info.slug}?range=${k}`}
+                    scroll={false}
+                    aria-current={k === rangeKey ? "page" : undefined}
+                    className={`rounded-full px-4 py-2 text-sm font-semibold ${k === rangeKey ? "bg-ink text-white" : "text-ink-2 hover:text-ink"}`}
+                  >
+                    {RANGES[k].label}
+                  </Link>
                 ))}
-              </div>
-              <p className="text-sm text-ink-2">
-                One bar per {range.per}, times in UTC. Low {usd4(Math.min(...prices))}, high {usd4(Math.max(...prices))} over{" "}
-                {range.title.toLowerCase()}. An empty slot means no update landed then.
-              </p>
-            </>
+              </nav>
+            </div>
+          </div>
+          {history?.length ? (
+            <StepChart
+              points={history.map((u) => ({ ts: u.ts, price: u.price, reporters: u.reporters }))}
+              from={now - range.span}
+              to={now}
+              registered={reporters?.registered ?? null}
+              band={band}
+              label={`${info.name} index, ${range.title}, one step per accepted update. Low ${usd4(Math.min(...prices))}, high ${usd4(Math.max(...prices))}.`}
+            />
           ) : (
             <p className="py-24 text-center text-sm text-ink-2">History is not available right now.</p>
           )}
