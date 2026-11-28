@@ -497,7 +497,7 @@ export function LockFlow({ side }: { side: Side }) {
         <div className="mt-8 max-w-[560px]">
           <Steps step="connect" />
         </div>
-        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_520px]">
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_520px]">
           <form onSubmit={bill ? readKey : readNosana} className="flex flex-col gap-5 rounded-[36px] bg-surface p-6 ring-2 ring-ink md:p-9">
             <h2 className="text-2xl font-extrabold">Connect a provider</h2>
             <p className="text-[15px] text-ink-2">
