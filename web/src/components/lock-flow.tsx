@@ -126,6 +126,7 @@ export function LockFlow({ side }: { side: Side }) {
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
   const [fromFile, setFromFile] = useState(false);
+  const [dragging, setDragging] = useState(false);
   // a raw provider file carries no window: the user names the days it covers
   const [rawFile, setRawFile] = useState<string | null>(null);
   const [fileDays, setFileDays] = useState({ from: "", to: "" });
@@ -212,11 +213,19 @@ export function LockFlow({ side }: { side: Side }) {
       else setReadError(/JSON/.test(m) ? "This file is not JSON." : "This is not a Vast.ai or RunPod bill file Clamp can read.");
     }
   };
-  const pickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
+  const takeFile = async (file: File | undefined) => {
     setRawFile(null);
     if (file) readFile(await file.text());
+  };
+  const pickFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    takeFile(file);
+  };
+  const dropFile = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    takeFile(e.dataTransfer.files[0]);
   };
   const readRaw = () => {
     const from = Date.parse(`${fileDays.from}T00:00:00Z`) / 1000;
@@ -422,9 +431,18 @@ export function LockFlow({ side }: { side: Side }) {
               >
                 {reading ? "Reading your bill..." : "Read my bill"}
               </button>
-              <label className="flex cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-ink-2 hover:text-ink">
-                <Icon name="file-text" className="size-4" />
-                Or pick a bill file (JSON), read in your browser only
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={dropFile}
+                className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[18px] border-2 border-dashed px-4 py-5 text-center text-sm ${dragging ? "border-ink bg-surface-2" : "border-line hover:border-ink-2"}`}
+              >
+                <Icon name="file-text" className="size-5 text-ink-2" />
+                <span className="font-semibold">Or drop your bill file here</span>
+                <span className="text-[13px] text-ink-2">Vast.ai or RunPod billing JSON, or click to pick. Read in your browser only.</span>
                 <input type="file" accept=".json,application/json" onChange={pickFile} className="sr-only" />
               </label>
               {rawFile && (
