@@ -640,13 +640,13 @@ export function LockFlow({ side }: { side: Side }) {
                   <p className="text-ink-2">This file does not say which days it covers. Pick the first and the last day.</p>
                   <div className="grid grid-cols-2 gap-3">
                     {(["from", "to"] as const).map((k) => (
-                      <label key={k} className="flex flex-col gap-1">
-                        <span className="text-[13px] text-ink-2">{k === "from" ? "First day" : "Last day"}</span>
+                      <label key={k} className="flex flex-col gap-2.5">
+                        <span className="text-[15px] font-medium">{k === "from" ? "First day" : "Last day"}</span>
                         <input
                           type="date"
                           value={fileDays[k]}
                           onChange={(e) => setFileDays((d) => ({ ...d, [k]: e.target.value }))}
-                          className="min-w-0 rounded-[12px] bg-surface px-3 py-2 font-mono"
+                          className="min-w-0 rounded-[18px] bg-surface px-4 py-3 font-mono outline-none focus-visible:ring-2 focus-visible:ring-ink"
                         />
                       </label>
                     ))}
