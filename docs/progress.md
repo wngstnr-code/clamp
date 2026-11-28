@@ -33,7 +33,7 @@ Updated 2026-11-27 late. Code of M3 to M6 is done, deployed and pushed; M0 to M2
 
 ### AG (web app)
 
-Updated 2026-11-29 00:04 WIB. Issue #3 done, lock pages follow pen.dev, own wallet modal (session log). Next, in order:
+Updated 2026-11-29 00:56 WIB. Issue #3 done, lock pages follow pen.dev, own wallet modal, index charts as step lines (session log). Next, in order:
 
 1. ~~Deploy `web/` on Vercel~~ done by Wangsit: https://clampgpu.vercel.app (project `clamp-web`, root `web`, deploys from `main`). It has only the two Supabase env vars, so the RPC is the public devnet one (rate limited) and the backend URL uses the code's default. Add `NEXT_PUBLIC_SOLANA_RPC_URL` there if pages hit 429 errors.
 2. AG opens one real lock from their own browser wallet, checks it in Positions, then closes it or moves the claims out. Only simulated on devnet so far. Connect through the new wallet modal once: it is not tried in a browser yet.
@@ -267,6 +267,13 @@ Checked: `anchor build`, 89 Rust tests, 74 SDK tests, 23 backend tests, clippy, 
 Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it must be public before the deadline).
 
 ## Session log
+
+### 2026-11-29 00:56 WIB, index charts as step lines (AG)
+
+- Index detail page: the bars became a step line (pen.dev "Index · Chart options", option B), `web/src/components/step-chart.tsx`. Over 24 hours each step is one accepted update; over 7 days each step is one hour, the time-weighted average of that hour as settlement counts it. It tags the current value on the right, draws the band of the open weekly series (else daily) as dotted lines, fades the area, breaks the line after 2 hours without an update, and shows a crosshair tooltip. `readOpenSeries` now also reads `lower` and `upper` from the Supabase `series` table.
+- Index overview cards: a small step line with the same hover (option C, designed in pen.dev for this), `step-spark.tsx`. The old `Bars` chart and `bucket` helper are removed: their bars did not start at zero, which made small moves look large. The card button stays beside the text; the page is tighter like the lock pages; the card buttons turn blue on hover.
+- App nav: back in the page flow (no hiding on scroll, AG's call); the links now share the space between the logo and the wallet so a connected wallet cannot overlap them; the tUSDC balance shows from 1280 px.
+- Checked: `tsc`, `next build`, check-dashes. Not tried in a browser.
 
 ### 2026-11-29 00:04 WIB, input labels, one-screen connect step, wallet modal (AG)
 
