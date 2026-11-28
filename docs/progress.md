@@ -268,6 +268,13 @@ Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it
 
 ## Session log
 
+### 2026-11-29 01:26 WIB, issue #5 fixed (AG)
+
+- The index pages moved from `/index` to `/prices` (and `/prices/[class]`): a route named `index` wrote the same `index.html` as the home page in `next build`, so the live site showed the wrong page on `/` or `/index`. All 10 links updated, nav label stays "Index", `/index` and `/index/:class` redirect (308) to the new paths. `architecture.md` lists the new route.
+- `/prices/9` (no such class) now answers a real 404: the overview page and its loading screen moved into the route group `prices/(overview)`, so the detail page no longer streams a 200 before `notFound()` (and no longer shows the overview skeleton).
+- GitHub repo linked from the landing nav and the footer. Market table: the series column stays in view and a swipe hint shows on phones. Vault text: fees, index moves and settlement move the share price. Market buy starts at 10 tUSDC. Proof page shows the date on start and expiry.
+- Checked on a local production build with curl: `/` landing, `/prices` index, both class pages 200, `/prices/9` 404, `/index` 308. `tsc`, check-dashes. Not checked on Vercel yet.
+
 ### 2026-11-29 01:17 WIB, vault follows pen.dev (AG)
 
 - Vault deposit and withdraw panel follows pen.dev (8 · Vault): 480 px column, thin ring instead of a shadow, label and balance inside the grey amount box, the note inside the card, the yellow Warning of the design system for "free now" and "waiting for settlement", and the centred "No deposit yet" card with a "Make a deposit" button that focuses the amount. The panel keeps its earlier, smaller type (AG's call); the page type (stat values 26 px, table rows 17 px) follows pen.dev. Spacing is tighter like the lock and index pages.
