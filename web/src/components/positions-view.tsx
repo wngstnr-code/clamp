@@ -19,8 +19,9 @@ import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { when } from "@/lib/index-data";
-import { amount2, micro, p4, poolPrices, ppm, seriesName } from "@/lib/market";
+import { dayMonth, hhmm, when } from "@/lib/index-data";
+import { usd4 } from "@/lib/live-index";
+import { amount2, KIND_NAMES, micro, p4, poolPrices, ppm, seriesName } from "@/lib/market";
 import { closeLock, redeemAll, setAutoRoll, withdrawLockClaims } from "@/lib/market-tx";
 import { Button } from "./button";
 import { Icon } from "./icon";
@@ -31,16 +32,54 @@ type LockRow = { l: LockView; s: SeriesView; value: LockValueNow | null };
 type Data = { holdings: Holding[]; locks: LockRow[]; vault: VaultView | null; shares: bigint; indexTs: number };
 
 const lockWorth = (v: LockValueNow | null) => (v && "usdc" in v ? micro(v.usdc) : 0);
+const at = (ts: number) => `${dayMonth(ts)}, ${hhmm(ts)} UTC`;
+
+// The pill buttons of the design system, for actions that are buttons rather than links.
+const pill = "group flex h-12 w-fit items-center gap-3 rounded-full py-1.5 pr-1.5 pl-[22px] text-[15px] font-medium transition-colors";
+const circle = "grid size-9 shrink-0 place-items-center rounded-full";
 
 function Section({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
-    <section className="mt-10 flex flex-col gap-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 px-2">
-        <h2 className="text-[24px] font-extrabold">{title}</h2>
+    <section className="mt-8 flex flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-2 px-2">
+        <h2 className="text-[26px] font-extrabold">{title}</h2>
         <span className="text-sm text-ink-2">{note}</span>
       </div>
       {children}
     </section>
+  );
+}
+
+/** The yellow Warning of the design system. */
+function Warning({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div role="status" className="flex gap-4 rounded-[24px] bg-[#fdf3d7] p-5 text-[#5c4300]">
+      <Icon name="triangle-alert" className="size-[22px] shrink-0 text-[#8a6400]" />
+      <div className="flex flex-col gap-1.5">
+        <p className="text-base font-extrabold">{title}</p>
+        <p className="text-sm">{children}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Page head (9 · Positions): title on the left, what the wallet is worth on the right. */
+function Header({ worth, indexTs, now }: { worth?: number; indexTs?: number; now: number }) {
+  return (
+    <header className="flex flex-wrap items-end justify-between gap-6 px-2 pt-6 pb-6">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-[44px] leading-[1.05] font-extrabold tracking-[-1.5px] md:text-[56px]">Positions</h1>
+        <p className="text-base leading-normal text-ink-2">
+          Everything this wallet holds, valued at the {indexTs ? when(indexTs, now) : "latest"} index.
+        </p>
+      </div>
+      {worth !== undefined && (
+        <div className="flex flex-col items-end gap-1">
+          <span className="text-sm text-ink-2">Worth now</span>
+          <span className="font-mono text-[32px] leading-none md:text-[40px]">{amount2(worth)} tUSDC</span>
+        </div>
+      )}
+    </header>
   );
 }
 
@@ -52,6 +91,8 @@ export function PositionsView() {
   const [data, setData] = useState<Data | null | "error">(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ sig?: string; done?: string; error?: string } | null>(null);
+  // The lock whose "Close the lock" step is open (the review before the transaction).
+  const [closing, setClosing] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     if (!wallet) return setData(null);
@@ -105,22 +146,40 @@ export function PositionsView() {
     refresh();
   }, [refresh]);
 
+  const now = Math.floor(Date.now() / 1000);
+
   if (!wallet)
     return (
-      <section className="mt-10 flex flex-col items-center gap-4 rounded-[36px] bg-surface px-6 py-16 text-center">
-        <Image src="/landing/clam-renter.jpg" alt="" width={96} height={96} className="size-24 rounded-full object-cover" />
-        <h2 className="text-[28px] font-extrabold">Connect a wallet to see your positions</h2>
-        <p className="max-w-[440px] text-ink-2">Claims, locks and vault shares of the connected wallet show up here.</p>
-        <button onClick={() => setVisible(true)} className="h-12 rounded-full bg-ink px-6 font-semibold text-white">
-          Connect wallet
-        </button>
-      </section>
+      <>
+        <Header now={now} />
+        <section className="flex flex-col items-center gap-4 rounded-[36px] bg-surface px-6 py-14 text-center">
+          <Image src="/landing/clam-renter.jpg" alt="" width={96} height={96} className="size-24 rounded-full object-cover" />
+          <h2 className="text-[28px] font-extrabold">Connect a wallet to see your positions</h2>
+          <p className="max-w-[440px] text-ink-2">Claims, locks and vault shares of the connected wallet show up here.</p>
+          <button onClick={() => setVisible(true)} className={`${pill} bg-ink text-white hover:bg-brand`}>
+            Connect wallet
+            <span className={`${circle} bg-white text-ink`}>
+              <Icon name="arrow-up-right" className="size-[17px]" />
+            </span>
+          </button>
+        </section>
+      </>
     );
-  if (data === null) return <div className="mt-10 h-[420px] animate-pulse rounded-[36px] bg-surface" />;
+  if (data === null)
+    return (
+      <>
+        <Header now={now} />
+        <div className="h-[420px] animate-pulse rounded-[36px] bg-surface" />
+      </>
+    );
   if (data === "error")
-    return <p className="mt-10 rounded-[32px] bg-surface p-8 text-ink-2">Your positions cannot be read from Solana right now.</p>;
+    return (
+      <>
+        <Header now={now} />
+        <p className="rounded-[32px] bg-surface p-8 text-ink-2">Your positions cannot be read from Solana right now.</p>
+      </>
+    );
 
-  const now = Math.floor(Date.now() / 1000);
   const claimsWorth = data.holdings.reduce((a, h) => a + (h.each === null ? 0 : micro(h.amount) * h.each), 0);
   const shareValue = data.vault?.sharePrice != null ? micro(data.shares) * micro(data.vault.sharePrice) : null;
   const locksWorth = data.locks.reduce((a, r) => a + lockWorth(r.value), 0);
@@ -134,6 +193,7 @@ export function PositionsView() {
     try {
       const sig = await send();
       setMsg({ sig, done });
+      setClosing(null);
       await refresh();
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
@@ -149,39 +209,39 @@ export function PositionsView() {
     );
 
   // A sale accepts 1% less if the pool moved; a redeem pays exactly the settled value.
+  const minOut = (r: LockRow) => {
+    const usdc = r.value && "usdc" in r.value ? r.value.usdc : 0n;
+    return r.value?.how === "sell" ? (usdc * 99n) / 100n : usdc;
+  };
   const close = (r: LockRow) =>
-    act(`close-${r.l.address.toBase58()}`, "Lock closed", "Close failed", () => {
-      const usdc = r.value && "usdc" in r.value ? r.value.usdc : 0n;
-      return closeLock(connection, wallet, r.s, r.l, r.value?.how === "sell" ? (usdc * 99n) / 100n : usdc);
-    });
+    act(`close-${r.l.address.toBase58()}`, "Lock closed", "Close failed", () => closeLock(connection, wallet, r.s, r.l, minOut(r)));
 
   if (empty)
     return (
-      <section className="mt-10 flex flex-col items-center gap-4 rounded-[36px] bg-surface px-6 py-16 text-center">
-        <Image src="/landing/clam-renter.jpg" alt="" width={96} height={96} className="size-24 rounded-full object-cover" />
-        <h2 className="text-[32px] font-extrabold">No positions yet</h2>
-        <p className="max-w-[440px] text-ink-2">
-          Lock your GPU bill or revenue, buy a side in the Market, or fund the vault. Everything you hold shows up here.
-        </p>
-        <div className="flex flex-wrap justify-center gap-3">
-          <Button href="/lock/bill">Lock my bill</Button>
-          <Button href="/market" variant="secondary">
-            Browse the Market
-          </Button>
-        </div>
-      </section>
+      <>
+        <Header worth={0} indexTs={data.indexTs} now={now} />
+        <section className="flex flex-col items-center gap-4 rounded-[36px] bg-surface px-6 py-14 text-center">
+          <Image src="/landing/clam-renter.jpg" alt="" width={96} height={96} className="size-24 rounded-full object-cover" />
+          <h2 className="text-[32px] font-extrabold">No positions yet</h2>
+          <p className="max-w-[440px] text-ink-2">
+            Lock your GPU bill or revenue, buy a side in the Market, or fund the vault. Everything you hold shows up here.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Button href="/lock/bill">Lock my bill</Button>
+            <Button href="/market" variant="secondary">
+              Browse the Market
+            </Button>
+          </div>
+        </section>
+      </>
     );
 
   return (
     <>
-      <div className="flex flex-col gap-1 rounded-[32px] bg-surface p-6 md:p-8">
-        <span className="text-[13px] text-ink-2">Worth now</span>
-        <span className="font-mono text-[32px] md:text-[40px]">{amount2(worth)} tUSDC</span>
-        {data.indexTs > 0 && <span className="text-[13px] text-muted">Valued at the {when(data.indexTs, now)} index</span>}
-      </div>
+      <Header worth={worth} indexTs={data.indexTs} now={now} />
 
       {msg && (
-        <div className="mt-6">
+        <div className="mb-2">
           {msg.error ? (
             <p className="rounded-[14px] bg-[#fbe7e3] px-4 py-3 text-sm text-down">{msg.error}</p>
           ) : (
@@ -200,105 +260,181 @@ export function PositionsView() {
 
       <Section title="Locks" note="Claims held for you inside a lock">
         {data.locks.length === 0 ? (
-          <p className="rounded-[32px] bg-surface p-6 text-sm text-ink-2 md:p-8">
+          <p className="rounded-[32px] bg-surface p-6 text-sm text-ink-2 md:p-7">
             No open locks. <Link href="/lock/bill" className="font-semibold text-ink underline">Lock your bill</Link> or{" "}
             <Link href="/lock/revenue" className="font-semibold text-ink underline">your revenue</Link>.
           </p>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {data.locks.map((r) => {
-              const id = r.l.address.toBase58();
-              const v = r.value;
-              const bill = r.l.side === 0;
-              const status = r.s.settled
-                ? `Settled, average $${micro(r.s.avg).toFixed(4)}`
-                : now >= r.s.closeTs
-                  ? `Closed, settles ${when(r.s.expiryTs, now)}`
-                  : `Open, closes ${when(r.s.closeTs, now)}`;
-              const value =
-                v === null
-                  ? "n/a"
-                  : v.how === "waits_for_settlement"
-                    ? "Waits for settlement"
-                    : v.how === "blocked"
-                      ? `Pool cannot buy now (${v.blocked})`
-                      : `${amount2(micro(v.usdc))} tUSDC`;
-              const canClose = v !== null && (v.how === "sell" || v.how === "redeem");
-              return (
-                <article key={id} className="flex flex-col gap-4 rounded-[32px] bg-surface p-6 md:p-7">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="flex flex-col gap-0.5">
-                      <span className="font-bold">
-                        {bill ? "Bill Lock" : "Revenue Lock"}, {seriesName(r.s)}
-                      </span>
-                      <span className="text-[13px] text-ink-2">{status}</span>
-                    </span>
-                    <span className={`rounded-full px-3 py-1 text-[13px] font-bold ${bill ? "bg-[#dff3ea] text-up" : "bg-[#fbe7e3] text-down"}`}>
-                      {bill ? "UP" : "DOWN"}
+          data.locks.map((r) => {
+            const id = r.l.address.toBase58();
+            const v = r.value;
+            const bill = r.l.side === 0;
+            const side = bill ? "UP" : "DOWN";
+            const kind = KIND_NAMES[r.s.kind]?.toLowerCase() ?? "next";
+            const held = micro(r.l.escrowAmount);
+            const tag = r.s.settled
+              ? { label: "Settled", icon: "check" as const, cls: "bg-surface-2 text-ink-2" }
+              : now >= r.s.closeTs
+                ? { label: "Settling", icon: "clock" as const, cls: "bg-[#fdf3d7] text-[#8a6400]" }
+                : { label: "Locked", icon: "lock" as const, cls: "bg-[#e3f5ec] text-up" };
+            const worthNow =
+              v === null
+                ? "n/a"
+                : v.how === "waits_for_settlement"
+                  ? "after settlement"
+                  : v.how === "blocked"
+                    ? "pool busy"
+                    : `${amount2(micro(v.usdc))} tUSDC`;
+            // What the claims pay at the end of the period (spec 10.2): all, half or none of the held claims.
+            const [hiPays, loPays] = bill ? [held, 0] : [0, held];
+            const outcomes = [
+              [`Average ends at ${usd4(micro(r.s.upper))} or above`, hiPays],
+              ["Average ends mid band", held / 2],
+              [`Average ends at ${usd4(micro(r.s.lower))} or below`, loPays],
+            ] as const;
+            const open = closing === id;
+            const canClose = v !== null && (v.how === "sell" || v.how === "redeem");
+            return (
+              <article key={id} className="flex flex-col gap-6 rounded-[36px] bg-surface p-6 md:p-7 lg:flex-row lg:gap-8">
+                <div className="flex min-w-0 flex-1 flex-col gap-4">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <h3 className="text-[22px] font-extrabold">
+                      {bill ? "Bill Lock" : "Revenue Lock"}, {seriesName(r.s)}
+                    </h3>
+                    <span className={`flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold ${tag.cls}`}>
+                      <Icon name={tag.icon} className="size-3.5" />
+                      {tag.label}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                     {(
                       [
-                        ["Claims held", amount2(micro(r.l.escrowAmount))],
+                        ["Holds", `${amount2(held)} ${side}`],
                         ["Paid", `${amount2(micro(r.l.paid))} tUSDC`],
-                        ["GPU-hours per period", `${r.l.hours}`],
-                        [bill ? "Your rate" : "Your earnings", r.l.refRate > 0n ? `$${micro(r.l.refRate).toFixed(4)} /hr` : "n/a"],
+                        ["Worth now", worthNow],
+                        ["Ends", at(r.s.expiryTs)],
                       ] as const
                     ).map(([k, val]) => (
-                      <span key={k} className="flex flex-col gap-0.5">
+                      <div key={k} className="flex min-w-0 flex-col gap-1 rounded-[20px] bg-surface-2 p-4">
                         <span className="text-[13px] text-ink-2">{k}</span>
-                        <span className="font-mono">{val}</span>
-                      </span>
+                        <span className="truncate font-mono text-[19px]">{val}</span>
+                      </div>
                     ))}
-                  </div>
-                  <div className="flex flex-col gap-1 rounded-[18px] bg-surface-2 p-4">
-                    <span className="text-[13px] text-ink-2">{v?.how === "redeem" ? "Redeem pays" : "Close pays now"}</span>
-                    <span className="font-mono text-xl">{value}</span>
                   </div>
                   <Switch
                     on={r.l.autoRoll}
                     disabled={busy !== null}
-                    onChange={(on) => act(`roll-${id}`, `Auto-roll turned ${on ? "on" : "off"}`, "Auto-roll change failed", () => setAutoRoll(connection, wallet, r.l, on))}
-                    label={busy === `roll-${id}` ? "Waiting for your wallet..." : "Roll into the next series"}
+                    onChange={(on) =>
+                      act(`roll-${id}`, `Auto-roll turned ${on ? "on" : "off"}`, "Auto-roll change failed", () => setAutoRoll(connection, wallet, r.l, on))
+                    }
+                    label={busy === `roll-${id}` ? "Waiting for your wallet..." : `Roll into the next ${kind} series`}
                   />
-                  <div className="flex flex-wrap gap-3">
-                    <button
-                      onClick={() => close(r)}
-                      disabled={busy !== null || !canClose}
-                      className="h-11 rounded-full bg-ink px-5 text-sm font-semibold text-white disabled:bg-line disabled:text-muted"
-                    >
-                      {busy === `close-${id}` ? "Waiting..." : v?.how === "redeem" ? "Close and redeem" : "Close and sell"}
-                    </button>
-                    <button
-                      onClick={() => act(`out-${id}`, "Claims moved to your wallet", "Withdraw failed", () => withdrawLockClaims(connection, wallet, r.s, r.l))}
-                      disabled={busy !== null}
-                      className="h-11 rounded-full bg-surface px-5 text-sm font-semibold ring-1 ring-line disabled:opacity-60"
-                    >
-                      {busy === `out-${id}` ? "Waiting..." : "Move claims to wallet"}
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                </div>
+
+                <div className="flex w-full flex-col gap-3 lg:w-[440px] lg:shrink-0">
+                  {open && !canClose ? (
+                    <>
+                      <Warning title="This lock can't close right now">
+                        {v?.how === "blocked"
+                          ? "The pool cannot take this sale right now. Try again in a moment, or move the claims to your wallet."
+                          : "Trading stopped at the series close and settlement has not run yet. Once it settles, closing redeems the claims at their final value."}
+                      </Warning>
+                      <button onClick={() => setClosing(null)} className="h-12 w-fit px-2 text-[15px] font-medium hover:text-ink-2">
+                        Back
+                      </button>
+                    </>
+                  ) : open && v && "usdc" in v ? (
+                    // The review before the transaction (9 · Positions, Closing a lock early).
+                    <div className="flex flex-col gap-4 rounded-[24px] bg-surface-2 p-5">
+                      <div className="flex flex-col gap-1">
+                        <p className="text-lg font-extrabold">Close your {bill ? "bill" : "revenue"} lock</p>
+                        <p className="text-sm text-ink-2">
+                          {v.how === "sell"
+                            ? "Before the series closes, Clamp sells the claims back to the pool and pays you."
+                            : "The series has settled, so Clamp redeems the claims at their final value and pays you."}
+                        </p>
+                      </div>
+                      {(
+                        [
+                          [v.how === "sell" ? "Sell" : "Redeem", `${amount2(held)} ${side}`],
+                          ["Price now", held > 0 ? `about ${(micro(v.usdc) / held).toFixed(2)}` : "n/a"],
+                          [v.how === "sell" ? `Fee, ${Number(r.s.tradeFeeBps) / 100}%` : "Fee", v.how === "sell" ? `${amount2(micro(v.fee))} tUSDC` : "none"],
+                        ] as const
+                      ).map(([k, val]) => (
+                        <div key={k} className="flex justify-between gap-4 text-[15px]">
+                          <span className="text-ink-2">{k}</span>
+                          <span className="font-mono">{val}</span>
+                        </div>
+                      ))}
+                      <div className="flex flex-col gap-1 rounded-[18px] bg-surface p-4">
+                        <span className="text-[13px] text-ink-2">You receive{v.how === "sell" ? ", at least" : ""}</span>
+                        <span className="font-mono text-[28px]">{amount2(micro(minOut(r)))} tUSDC</span>
+                      </div>
+                      <button
+                        onClick={() => close(r)}
+                        disabled={busy !== null}
+                        className="h-12 rounded-full bg-ink font-semibold text-white transition-colors enabled:hover:bg-brand disabled:bg-[#c9cdd6] disabled:text-ink-2"
+                      >
+                        {busy === `close-${id}` ? "Waiting for your wallet..." : `Close and receive ${amount2(micro(minOut(r)))} tUSDC`}
+                      </button>
+                      <button onClick={() => setClosing(null)} className="h-10 text-[15px] font-medium hover:text-ink-2">
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col rounded-[24px] bg-surface-2 px-5 py-1">
+                      {outcomes.map(([k, val]) => (
+                        <div key={k} className="flex justify-between gap-4 border-b border-line py-3.5 text-[15px] last:border-0">
+                          <span className="text-ink-2">{k}</span>
+                          <span className="font-mono">{amount2(val)} tUSDC</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {!open && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        onClick={() => setClosing(id)}
+                        disabled={busy !== null || v === null}
+                        className={`${pill} bg-surface text-ink ring-1 ring-line enabled:hover:bg-ink enabled:hover:text-white enabled:hover:ring-ink disabled:opacity-60`}
+                      >
+                        Close the lock
+                        <span className={`${circle} bg-ink text-white group-hover:bg-white group-hover:text-ink`}>
+                          <Icon name="arrow-up-right" className="size-[17px]" />
+                        </span>
+                      </button>
+                      <button
+                        onClick={() =>
+                          act(`out-${id}`, "Claims moved to your wallet", "Withdraw failed", () => withdrawLockClaims(connection, wallet, r.s, r.l))
+                        }
+                        disabled={busy !== null}
+                        className="h-12 px-2 text-[15px] font-medium hover:text-ink-2 disabled:opacity-60"
+                      >
+                        {busy === `out-${id}` ? "Waiting for your wallet..." : "Move claims to wallet"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </article>
+            );
+          })
         )}
       </Section>
 
       <Section title="Claims in your wallet" note="Bought or minted, not inside a lock">
         {data.holdings.length === 0 ? (
-          <p className="rounded-[32px] bg-surface p-6 text-sm text-ink-2 md:p-8">No claims in this wallet.</p>
+          <p className="rounded-[32px] bg-surface p-6 text-sm text-ink-2 md:p-7">No claims in this wallet.</p>
         ) : (
-          <div className="overflow-x-auto rounded-[32px] bg-surface px-6 py-3 md:px-8">
-            <table className="w-full min-w-[760px] text-left">
+          <div className="overflow-x-auto rounded-[36px] bg-surface px-6 py-2 md:px-7">
+            <table className="w-full min-w-[820px] text-left">
               <thead>
                 <tr className="border-b border-line text-sm text-ink-2">
                   <th className="px-1 py-4 font-semibold">Series</th>
-                  <th className="px-1 py-4 font-semibold">Side</th>
-                  <th className="px-1 py-4 font-semibold">Amount</th>
-                  <th className="px-1 py-4 font-semibold">Value each</th>
-                  <th className="px-1 py-4 font-semibold">Worth</th>
-                  <th className="w-44 px-1 py-4" />
+                  <th className="w-[110px] px-1 py-4 font-semibold">Side</th>
+                  <th className="w-[150px] px-1 py-4 font-semibold">Amount</th>
+                  <th className="w-[150px] px-1 py-4 font-semibold">Value each</th>
+                  <th className="w-[170px] px-1 py-4 font-semibold">Worth</th>
+                  <th className="w-[200px] px-1 py-4" />
                 </tr>
               </thead>
               <tbody>
@@ -309,7 +445,7 @@ export function PositionsView() {
                     <tr key={key} className="border-b border-line last:border-0">
                       <td className="px-1 py-4">
                         <span className="flex flex-col gap-0.5">
-                          <span className="font-bold">{seriesName(h.s)}</span>
+                          <span className="text-[17px] font-bold">{seriesName(h.s)}</span>
                           <span className="text-[13px] text-ink-2">
                             {h.s.settled
                               ? `Settled, average $${micro(h.s.avg).toFixed(4)}`
@@ -319,24 +455,29 @@ export function PositionsView() {
                           </span>
                         </span>
                       </td>
-                      <td className={`px-1 py-4 font-bold ${h.side === 0 ? "text-up" : "text-down"}`}>{h.side === 0 ? "UP" : "DOWN"}</td>
-                      <td className="px-1 py-4 font-mono">{amount2(micro(h.amount))}</td>
-                      <td className="px-1 py-4 font-mono">{h.each === null ? "n/a" : p4(h.each)}</td>
-                      <td className="px-1 py-4 font-mono">{worthRow === null ? "n/a" : `${amount2(worthRow)} tUSDC`}</td>
-                      <td className="px-1 py-3 text-right">
-                        {h.s.settled ? (
-                          <button
-                            onClick={() => redeem(h)}
-                            disabled={busy !== null}
-                            className="h-11 rounded-full bg-ink px-5 text-sm font-semibold text-white disabled:opacity-60"
-                          >
-                            {busy === key ? "Waiting..." : `Redeem ${worthRow === null ? "" : amount2(worthRow)}`}
-                          </button>
-                        ) : (
-                          <Button href={`/market/${h.s.address.toBase58()}`} variant="secondary">
-                            Trade
-                          </Button>
-                        )}
+                      <td className={`px-1 py-4 text-base font-bold ${h.side === 0 ? "text-up" : "text-down"}`}>{h.side === 0 ? "UP" : "DOWN"}</td>
+                      <td className="px-1 py-4 font-mono text-base">{amount2(micro(h.amount))}</td>
+                      <td className="px-1 py-4 font-mono text-base">{h.each === null ? "n/a" : p4(h.each)}</td>
+                      <td className="px-1 py-4 font-mono text-base">{worthRow === null ? "n/a" : `${amount2(worthRow)} tUSDC`}</td>
+                      <td className="px-1 py-3">
+                        <div className="flex justify-end">
+                          {h.s.settled ? (
+                            <button
+                              onClick={() => redeem(h)}
+                              disabled={busy !== null}
+                              className={`${pill} bg-ink text-white enabled:hover:bg-brand disabled:opacity-60`}
+                            >
+                              {busy === key ? "Waiting..." : `Redeem ${worthRow === null ? "" : amount2(worthRow)}`}
+                              <span className={`${circle} bg-white text-ink`}>
+                                <Icon name="arrow-up-right" className="size-[17px]" />
+                              </span>
+                            </button>
+                          ) : (
+                            <Button href={`/market/${h.s.address.toBase58()}`} variant="secondary">
+                              Trade
+                            </Button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -348,10 +489,10 @@ export function PositionsView() {
       </Section>
 
       <Section title="Vault" note="Your share of the vault">
-        <div className="flex flex-wrap items-center gap-6 rounded-[32px] bg-surface p-6 md:p-8">
+        <div className="flex flex-wrap items-center gap-6 rounded-[36px] bg-surface p-6 md:p-7">
           {(
             [
-              ["Shares", amount2(micro(data.shares))],
+              ["Shares", micro(data.shares).toFixed(4)],
               ["Share price", data.vault?.sharePrice != null ? micro(data.vault.sharePrice).toFixed(6) : "n/a"],
               ["Worth now", shareValue === null ? "n/a" : `${amount2(shareValue)} tUSDC`],
               [
@@ -362,7 +503,7 @@ export function PositionsView() {
           ).map(([k, v]) => (
             <div key={k} className="flex min-w-[150px] flex-1 flex-col gap-1">
               <span className="text-[13px] text-ink-2">{k}</span>
-              <span className="font-mono text-lg">{v}</span>
+              <span className="font-mono text-xl">{v}</span>
             </div>
           ))}
           <Button href="/vault" variant="secondary">
