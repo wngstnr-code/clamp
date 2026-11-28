@@ -1,6 +1,6 @@
 "use client";
 
-import { getObservations, getSeries, type SeriesView, twapFromObservations } from "@clamp/sdk";
+import { type Settlement, type SeriesView, verifySettlement } from "@clamp/sdk";
 import { useConnection } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
 import { useEffect, useState } from "react";
@@ -9,7 +9,7 @@ import { Icon } from "./icon";
 type Result =
   | { kind: "loading" }
   | { kind: "error"; text: string }
-  | { kind: "done"; s: SeriesView; avg: bigint; up: bigint; coveragePpm: number };
+  | { kind: "done"; s: SeriesView; r: Settlement; startMatches: boolean | null };
 
 const PPM = 1_000_000n;
 const usd6 = (v: bigint) => `$${(Number(v) / 1e6).toFixed(6)}`;
@@ -19,8 +19,9 @@ const day = (ts: number) =>
   new Date(ts * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 
 /**
- * Recomputes the settlement of a series in the browser from the index observations on Solana
- * (spec 11) and compares it with what the program stored. Nothing is sent anywhere.
+ * Recomputes the settlement of a series in the browser from the index observations on Solana with
+ * the SDK's `verifySettlement` (spec 11, the same steps as `settle_series`, start snapshot included)
+ * and compares it with what the program stored. Nothing is sent anywhere.
  */
 export function ProofCheck({ address }: { address: string }) {
   const { connection } = useConnection();
@@ -28,27 +29,20 @@ export function ProofCheck({ address }: { address: string }) {
 
   useEffect(() => {
     let live = true;
-    (async () => {
-      const s = await getSeries(connection, new PublicKey(address));
-      if (!s || !s.settled) throw new Error("This series is not settled.");
-      const data = await getObservations(connection, s.classId);
-      if (!data) throw new Error("The index of this class cannot be read.");
-      const twap = twapFromObservations(data.observations, s.startTs, s.expiryTs);
-      // No counted time at all: the program falls back to the index at the start (spec 11).
-      const avg = twap.average ?? s.startIndex;
-      const raw = avg <= s.lower ? 0n : avg >= s.upper ? PPM : ((avg - s.lower) * PPM) / (s.upper - s.lower);
-      const coveragePpm = Number((twap.countedSecs * PPM) / BigInt(s.expiryTs - s.startTs));
-      if (live) setR({ kind: "done", s, avg, up: raw, coveragePpm });
-    })().catch((e) => {
-      const msg = e instanceof Error ? e.message : String(e);
-      if (live)
-        setR({
-          kind: "error",
-          text: /before the stored history/.test(msg)
-            ? "The index history stored on Solana no longer reaches back to the start of this series, so the browser cannot recompute it."
-            : msg,
-        });
-    });
+    verifySettlement(connection, new PublicKey(address))
+      .then((c) => {
+        if (!live) return;
+        if (c.status === "not_settled") return setR({ kind: "error", text: "This series is not settled yet." });
+        if (c.status === "history_gone" || !c.recomputed)
+          return setR({
+            kind: "error",
+            text: "The index history stored on Solana no longer reaches back to this series, so the browser cannot recompute it.",
+          });
+        setR({ kind: "done", s: c.series, r: c.recomputed, startMatches: c.startMatches });
+      })
+      .catch((e) => {
+        if (live) setR({ kind: "error", text: /not found/.test(String(e)) ? "This series does not exist." : String(e instanceof Error ? e.message : e) });
+      });
     return () => {
       live = false;
     };
@@ -71,12 +65,15 @@ export function ProofCheck({ address }: { address: string }) {
   if (r.kind === "error")
     return <p className="rounded-[36px] bg-surface p-6 text-ink-2 md:p-9">{r.text}</p>;
 
-  const { s, avg, up, coveragePpm } = r;
-  const rows = [
+  const { s, startMatches } = r;
+  const { avg, upValue: up, coveragePpm } = r.r;
+  const rows: (readonly [string, string, string, boolean])[] = [
     ["Average index of the period", usd6(avg), usd6(s.avg), avg === s.avg],
     ["UP value per claim", v6(up), v6(s.upValue), up === s.upValue],
     ["Coverage", pct(coveragePpm), pct(s.coveragePpm), coveragePpm === s.coveragePpm],
-  ] as const;
+  ];
+  // null: the start time is older than the stored history, so it cannot be checked (not a mismatch)
+  if (startMatches !== null) rows.push(["Index sums at the start", startMatches ? "same" : "different", "stored", startMatches]);
   const ok = rows.every((x) => x[3]);
 
   return (
@@ -89,7 +86,7 @@ export function ProofCheck({ address }: { address: string }) {
           <h2 className="text-[26px] font-extrabold md:text-[32px]">{ok ? "Same answer as the chain" : "The numbers do not match"}</h2>
           <p className="text-sm text-ink-2">
             {ok
-              ? "All three numbers match the settled series to the last micro-USDC."
+              ? `All ${rows.length} checks match the settled series to the last micro-USDC.`
               : "Your browser and the chain disagree on this series. That should never happen. Please tell the Clamp team with the numbers below."}
           </p>
         </div>
