@@ -33,7 +33,7 @@ Updated 2026-11-27 late. Code of M3 to M6 is done, deployed and pushed; M0 to M2
 
 ### AG (web app)
 
-Updated 2026-11-29 00:40 WIB. Issue #3 done, plus Nosana earnings and bill files (session log). Next, in order:
+Updated 2026-11-28 23:40 WIB. Issue #3 done, plus Nosana earnings and bill files (session log). Next, in order:
 
 1. Deploy `web/` on Vercel (root `web`, the four `NEXT_PUBLIC_` values), then record the live link here and in `build-and-deploy.md`.
 2. AG opens one real lock from their own browser wallet, checks it in Positions, then closes it or moves the claims out. Only simulated on devnet so far.
@@ -115,7 +115,7 @@ The docs rely on these. Write the result here and fix the docs if the answer is 
 | M0 Setup                         | Wangsit part done 2026-11-18 (toolchain, repo, programs, keypairs, verifiable build, Supabase). AG part done 2026-11-19 in code (scaffold `web/`, wallet, D-060 proposed), wallet connect not yet checked with a real extension. |
 | M1 Index live                    | Wangsit part done 2026-11-18 (index on devnet, three reporters, quorum 2, every 15 minutes). AG part open (index pages).                                                                                                         |
 | M2 Claim market                  | Wangsit part done 2026-11-19: the first daily series went from creation to settlement, sweep and redeem with real devnet transactions, all by the crank except the user trades. AG part open (faucet and market pages).          |
-| M3 Bill Lock | Wangsit part **done 2026-11-28**: lock instructions, deploy, SDK, bill proxy and parser, and the done-when with a real Vast.ai bill (read with a read-only key, a lock sized from it opened and closed on devnet). AG part wired 2026-11-28 23:40 WIB (`open_lock` from the pages, bill read by key, locks in Positions), simulated on devnet, not yet signed from a real wallet. |
+| M3 Bill Lock | Wangsit part **done 2026-11-28**: lock instructions, deploy, SDK, bill proxy and parser, and the done-when with a real Vast.ai bill (read with a read-only key, a lock sized from it opened and closed on devnet). AG part wired 2026-11-28 23:06 WIB (`open_lock` from the pages, bill read by key, locks in Positions), simulated on devnet, not yet signed from a real wallet. |
 | M4 Vault complete | Wangsit part done 2026-11-27 (tests and devnet check, the program code was already there from M2). AG part open (vault page). |
 | M5 Revenue Lock | Wangsit part done in code 2026-11-27 (earnings proxy and parser, tests with a fake provider). Not tried with a host account: no pilot owner yet, so the done-when uses hours typed in by the owner. AG part open (Revenue Lock page). |
 | M6 Proof, SDK, auto-roll, Nosana | Wangsit part **done 2026-11-28**: code, deploy and the done-when (a lock rolled into the next series by the tick at 23:47 WIB). AG part done 2026-11-28 (proof page with `verifySettlement`, auto-roll switch, Nosana earnings). |
@@ -278,8 +278,14 @@ Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it
 - Vercel project `clamp-web` created through the Vercel API (Next.js, root directory `web`, connected to the GitHub repo), the two public Supabase env vars added, the first production deploy built from GitHub `main`. Alias https://clampgpu.vercel.app. All pages answer 200 (`/proof` needs a series address).
 - GitHub About: description, website https://clampgpu.vercel.app (was the backend URL) and topics.
 
+### 2026-11-28 23:40 WIB, lock pages follow the pen.dev design (AG)
 
-### 2026-11-29 00:40 WIB, proof check, Nosana earnings, bill files (AG)
+- Reference for the web app is the pen.dev design file (`clamp-design/clamp.pen`, boards 6 Bill Lock and 7 Revenue Lock). The lock pages were changed back to it: "Connect a provider" card (provider tiles with a mark, key field with Show, blue privacy note, primary button) next to an "Or drop a bill file" card with the large dropzone; review header with the provider and the read time; editable "GPU hours until the series ends"; right column 500 px; auto-roll as the design system Switch (also in Positions).
+- Kept apart from the design, for product reasons (to bring into pen.dev later): bill files are JSON only (no CSV or PDF parser in the SDK); raw files ask for their first and last day; rentals without a GPU name count only when the user names the class; typed numbers stay as a fallback (an "Or type the numbers" section on Bill Lock, the second card on Revenue Lock); Revenue Lock reads Nosana (works) and shows Vast.ai host keys as coming later (A18); the progress bar replaces the step pills (AG's UX call, 2026-11-28).
+- Edited hours size the lock through `lockSizeFromBill` as an equivalent bill, so claims = hours_rest * W / f and the stored full-period hours follow (checked: doubling the hours doubles the claims, 22 to 45 h per period).
+- Checked at 1440 px and 375 px (no horizontal scroll), typed flow and Nosana flow to review. `tsc`, check-dashes. Earlier timestamps in this log were corrected to the commit times.
+
+### 2026-11-28 23:15 WIB, proof check, Nosana earnings, bill files (AG)
 
 - Proof page uses `verifySettlement` (same steps as `settle_series`, plus the start snapshot as a fourth check). Checked on the newest and the oldest settled devnet series: 4 of 4 match. `history_gone` and `not_settled` get a plain message.
 - Revenue Lock reads Nosana host earnings from a node address (`getNosanaEarnings`, no key): checked with a real public node (RTX 4090, 68.9 GPU-hours in 30 days) through to the review step. Failed jobs and a cut-off history are shown as such.
@@ -287,7 +293,7 @@ Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it
 - Bill Lock accepts a bill file (`parseBillFile`, in the browser only). A raw provider file asks for its first and last day; lines without a GPU name count only when the user ticks them. Checked with a non-JSON file (clear error) and a raw Vast.ai charges array.
 - Checked: `tsc`, `next build`, check-dashes.
 
-### 2026-11-28 23:40 WIB, lock pages use the lock instructions (AG, issue #3)
+### 2026-11-28 23:06 WIB, lock pages use the lock instructions (AG, issue #3)
 
 - `web/src/lib/market-tx.ts`: `openLock`, `closeLock` (rent payer from the lock), `withdrawLockClaims`, `setAutoRoll`, account lists as `backend/src/series-cli.ts`.
 - Bill Lock and Revenue Lock call `open_lock` (claims go to the lock's escrow), sized with `lockSizeFromBill` (stored hours = a full period, D-063), `ref_rate` = the user's rate, an auto-roll checkbox. The "not live yet" notes are gone.
