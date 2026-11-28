@@ -50,7 +50,7 @@ function ClassCard({
   const answering = latest?.sources.filter((s) => s.weight > 0).length;
   const late = index !== null && now - index.ts > LATE_AFTER_S;
   return (
-    <section className="flex flex-col gap-6 rounded-[36px] bg-surface p-6 md:p-9">
+    <section className="flex flex-col gap-4 rounded-[36px] bg-surface p-6 md:p-7">
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-[28px] leading-none font-extrabold">{info.name}</h2>
         {late ? (
@@ -63,7 +63,7 @@ function ClassCard({
         )}
       </div>
       <p className="flex items-baseline gap-1">
-        <BigPrice value={index?.price} className={`text-[56px] leading-none md:text-[88px] ${late ? "text-ink-2" : ""}`} />
+        <BigPrice value={index?.price} className={`text-[48px] leading-none md:text-[72px] ${late ? "text-ink-2" : ""}`} />
         {index && <span className="font-mono text-xl text-muted">/hr</span>}
       </p>
       {updates && updates.length > 0 ? (
@@ -82,7 +82,7 @@ function ClassCard({
       ) : (
         <p className="text-sm text-ink-2">History is not available right now.</p>
       )}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-4 border-t border-line pt-5 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-4 border-t border-line pt-4 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="flex flex-col gap-1 text-sm">
           <span className="font-bold">
             {latest
@@ -119,10 +119,10 @@ export default async function IndexPage() {
 
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-6 px-2 pt-12 pb-10 md:pt-16">
-        <div className="flex max-w-[820px] flex-col gap-3">
-          <h1 className="text-[44px] leading-[1.05] font-extrabold tracking-[-1.5px] md:text-[64px]">Clamp Index</h1>
-          <p className="text-[17px] leading-normal text-ink-2 md:text-[19px]">
+      <header className="flex flex-wrap items-end justify-between gap-6 px-2 pt-6 pb-6">
+        <div className="flex max-w-[820px] flex-col gap-2">
+          <h1 className="text-[44px] leading-[1.05] font-extrabold tracking-[-1.5px] md:text-[56px]">Clamp Index</h1>
+          <p className="text-base leading-normal text-ink-2">
             The hourly rental price per GPU class. Four providers are read, three reporters write the median on Solana,
             and every update can be checked.
           </p>
@@ -135,7 +135,7 @@ export default async function IndexPage() {
         )}
       </header>
 
-      <div className="mb-6 flex flex-col gap-3 empty:hidden">
+      <div className="mb-5 flex flex-col gap-3 empty:hidden">
         {late.map((d) => (
           <Notice key={d.info.id} title={`No ${d.info.name} update for ${Math.floor((now - d.index!.ts) / 60)} minutes`}>
             The last {d.info.name} value is from {when(d.index!.ts, now)}. Reporters write many times a day, so this usually
@@ -152,28 +152,28 @@ export default async function IndexPage() {
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         {data.map((d) => (
           <ClassCard key={d.info.id} {...d} now={now} />
         ))}
       </div>
 
-      <section className="mt-10 flex flex-col gap-5 rounded-[36px] bg-surface p-6 md:p-9">
+      <section className="mt-6 flex flex-col gap-4 rounded-[36px] bg-surface p-6 md:p-7">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-[28px] leading-tight font-extrabold">What each provider charges right now</h2>
+          <h2 className="text-2xl leading-tight font-extrabold">What each provider charges right now</h2>
           {lastTs > 0 && <span className="text-[15px] text-ink-2">Last update, {when(lastTs, now)}</span>}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-left">
             <thead>
               <tr className="border-b border-line text-sm text-ink-2">
-                <th className="px-1 py-4 font-semibold">Provider</th>
+                <th className="px-1 py-3 font-semibold">Provider</th>
                 {data.map((d) => (
-                  <th key={d.info.id} className="w-[18%] px-1 py-4 text-right font-semibold">
+                  <th key={d.info.id} className="w-[18%] px-1 py-3 text-right font-semibold">
                     {d.info.name}
                   </th>
                 ))}
-                <th className="w-[22%] px-1 py-4 text-right font-semibold">Status</th>
+                <th className="w-[22%] px-1 py-3 text-right font-semibold">Status</th>
               </tr>
             </thead>
             <tbody>
@@ -185,18 +185,18 @@ export default async function IndexPage() {
                   known === 0 ? "Not available" : used === known ? "Answering" : used === 0 ? "Left out" : `Used for ${used} of ${known}`;
                 return (
                   <tr key={id} className={`border-b border-line last:border-0 ${used === 0 ? "text-muted" : ""}`}>
-                    <td className="px-1 py-4">
+                    <td className="px-1 py-3">
                       <span className="flex items-center gap-3.5 text-[17px] font-bold">
                         <ProviderMark name={sourceName(id)} faded={used === 0} />
                         {sourceName(id)}
                       </span>
                     </td>
                     {cells.map((s, i) => (
-                      <td key={i} className={`px-1 py-4 text-right font-mono text-[17px] ${s && s.weight === 0 ? "text-muted" : ""}`}>
+                      <td key={i} className={`px-1 py-3 text-right font-mono text-[17px] ${s && s.weight === 0 ? "text-muted" : ""}`}>
                         {!s || s.price === 0 ? "no price" : usd4(s.price)}
                       </td>
                     ))}
-                    <td className="px-1 py-4 text-right text-[17px] text-ink-2">{status}</td>
+                    <td className="px-1 py-3 text-right text-[17px] text-ink-2">{status}</td>
                   </tr>
                 );
               })}
