@@ -36,9 +36,9 @@ async function load() {
 
 function Stat({ k, v, note }: { k: string; v: string; note: string }) {
   return (
-    <div className="flex flex-col gap-1.5 rounded-[24px] bg-surface p-5 md:p-6">
+    <div className="flex flex-col gap-1.5 rounded-[28px] bg-surface p-5">
       <span className="text-sm text-ink-2">{k}</span>
-      <span className="font-mono text-xl md:text-[24px]">{v}</span>
+      <span className="font-mono text-[22px] md:text-[26px]">{v}</span>
       <span className="text-[13px] text-muted">{note}</span>
     </div>
   );
@@ -47,10 +47,10 @@ function Stat({ k, v, note }: { k: string; v: string; note: string }) {
 export default async function VaultPage() {
   const data = await load();
   const header = (
-    <header className="flex flex-wrap items-end justify-between gap-6 px-2 pt-12 pb-8 md:pt-16">
-      <div className="flex max-w-[760px] flex-col gap-3">
-        <h1 className="text-[44px] leading-[1.05] font-extrabold tracking-[-1.5px] md:text-[64px]">Vault</h1>
-        <p className="text-[17px] leading-normal text-ink-2 md:text-[19px]">
+    <header className="flex flex-wrap items-end justify-between gap-6 px-2 pt-6 pb-6">
+      <div className="flex max-w-[760px] flex-col gap-2">
+        <h1 className="text-[44px] leading-[1.05] font-extrabold tracking-[-1.5px] md:text-[56px]">Vault</h1>
+        <p className="text-base leading-normal text-ink-2">
           Your tUSDC funds both sides of every series and earns the trade fees. The vault never puts more than 10% of its value
           into one series.
         </p>
@@ -102,11 +102,11 @@ export default async function VaultPage() {
         <Stat k="In series" v={`${amount2(micro(inSeries))} tUSDC`} note={`${parts.length} active series`} />
       </div>
 
-      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_480px]">
-        <section className="flex flex-col gap-5 rounded-[32px] bg-surface p-6 md:p-9">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_480px]">
+        <section className="flex flex-col gap-4 rounded-[36px] bg-surface p-6 md:p-7">
           <h2 className="text-[22px] font-extrabold">Where the money sits</h2>
           {total > 0n && (
-            <div className="flex h-3 shrink-0 gap-1 overflow-hidden rounded-full" aria-hidden>
+            <div className="flex h-4 shrink-0 gap-[3px] overflow-hidden rounded-full" aria-hidden>
               {rows.map((r, i) =>
                 r.value && r.value > 0n ? (
                   <span key={r.name + i} className={`${COLORS[Math.min(i, COLORS.length - 1)]}`} style={{ flexGrow: Number(r.value) }} />
@@ -116,21 +116,21 @@ export default async function VaultPage() {
           )}
           <div className="flex flex-col">
             {rows.map((r, i) => (
-              <div key={r.name + i} className="flex items-center gap-4 border-b border-line py-4 last:border-0">
+              <div key={r.name + i} className="flex items-center gap-4 border-b border-line py-3 last:border-0">
                 <span className={`size-3 shrink-0 rounded-[3px] ${COLORS[Math.min(i, COLORS.length - 1)]}`} />
                 <div className="flex flex-1 flex-col gap-0.5">
-                  <span className="font-bold">{r.name}</span>
+                  <span className="text-[17px] font-bold">{r.name}</span>
                   <span className="text-[13px] text-ink-2">{r.note}</span>
                 </div>
-                <span className="w-16 text-right font-mono text-sm text-ink-2">
+                <span className="w-20 text-right font-mono text-[15px] text-ink-2">
                   {r.value === null || total === 0n ? "" : `${((Number(r.value) / Number(total)) * 100).toFixed(1)}%`}
                 </span>
-                <span className="w-28 text-right font-mono">{r.value === null ? "pending" : amount2(micro(r.value))}</span>
+                <span className="w-32 text-right font-mono text-[17px]">{r.value === null ? "pending" : amount2(micro(r.value))}</span>
               </div>
             ))}
           </div>
-          <p className="flex gap-3 rounded-[18px] bg-brand-soft px-5 py-4 text-sm">
-            <Icon name="check" className="mt-0.5 size-4 shrink-0 text-brand-deep" />
+          <p className="flex gap-3.5 rounded-[20px] bg-brand-soft px-[18px] py-3.5 text-sm">
+            <Icon name="check" className="mt-0.5 size-5 shrink-0 text-brand" />
             The worst the vault can lose on one series is what it put into that series, at most 10% of its value when the series
             opened. Trading cannot move the share price: only fees and settlement do.
           </p>
