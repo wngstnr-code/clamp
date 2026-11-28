@@ -268,6 +268,13 @@ Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it
 
 ## Session log
 
+### 2026-11-29 01:49 WIB, positions, proof and faucet follow pen.dev (AG)
+
+- Positions (9 · Positions): the page head carries "Worth now" on the right; each lock is a wide card with a status tag (Locked, Settling, Settled), Holds, Paid, Worth now and Ends, the auto-roll Switch, the outcome table (all, half or none of the held claims by where the average ends) and "Close the lock", which first opens a review (sell or redeem, price now, fee, "You receive, at least") before the transaction, or a warning when the lock cannot close yet. Claims table and vault row use the design type; Redeem is a pill button.
+- Proof (10 · Proof): full-width result card, full-width comparison table, then the math beside the series card; the formula highlights its two results; a mismatch offers "Report on GitHub" prefilled with the series and the numbers.
+- Faucet (11 · Faucet): 480 px side column, design type sizes, the white wallet chip, pill buttons, the yellow warning for "no SOL", and a single "Next claim in" line after a claim.
+- Headers of the three pages are tighter like the other pages. Checked: `tsc`, check-dashes. Not tried in a browser.
+
 ### 2026-11-29 01:31 WIB, vault notes from issue #5 (AG)
 
 - Vault previews round down like the program: withdraw 100 shares at 1.000256 shows 100.02 tUSDC (was 100.03), deposit 100 tUSDC shows 99.9744 shares; the withdraw button label too.
