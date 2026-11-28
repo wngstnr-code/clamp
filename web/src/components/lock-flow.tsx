@@ -100,6 +100,25 @@ function Steps({ step }: { step: Step }) {
   );
 }
 
+/** Title of a connect card with a radio mark, the same check as the provider tiles. */
+function CardTitle({ on, onPick, children }: { on: boolean; onPick: () => void; children: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <button
+        type="button"
+        role="radio"
+        aria-checked={on}
+        aria-label={children}
+        onClick={onPick}
+        className={`grid size-6 shrink-0 place-items-center rounded-full ${on ? "bg-ink text-white" : "ring-2 ring-line ring-inset"}`}
+      >
+        {on && <Icon name="check" className="size-3.5" />}
+      </button>
+      <h2 className="text-2xl font-extrabold">{children}</h2>
+    </div>
+  );
+}
+
 /**
  * Bill Lock (UP) and Revenue Lock (DOWN), spec 10. The user reads a bill with a read-only key or types
  * the numbers of the last 30 days; `lockSizeFromBill` sizes the lock and `open_lock` buys the claims
@@ -130,6 +149,8 @@ export function LockFlow({ side }: { side: Side }) {
   const [unnamedAs, setUnnamedAs] = useState(1);
   const [restText, setRestText] = useState("");
   const [fromFile, setFromFile] = useState(false);
+  // Which of the two connect cards the user is using: one way in is enough.
+  const [path, setPath] = useState<"connect" | "other">("connect");
   const [dragging, setDragging] = useState(false);
   // a raw provider file carries no window: the user names the days it covers
   const [rawFile, setRawFile] = useState<string | null>(null);
@@ -492,14 +513,23 @@ export function LockFlow({ side }: { side: Side }) {
       </form>
     );
 
+    // A card is picked by clicking it or by focusing anything inside it; the other one is dimmed, not hidden.
+    const pickable = (which: "connect" | "other") => ({
+      onPointerDown: () => setPath(which),
+      onFocus: () => setPath(which),
+      className: `flex flex-col gap-5 rounded-[36px] bg-surface p-6 transition-opacity md:p-9 ${path === which ? "ring-2 ring-ink" : "opacity-70 hover:opacity-100"}`,
+    });
+
     return (
       <>
         <div className="mt-8 max-w-[560px]">
           <Steps step="connect" />
         </div>
         <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_520px]">
-          <form onSubmit={bill ? readKey : readNosana} className="flex flex-col gap-5 rounded-[36px] bg-surface p-6 ring-2 ring-ink md:p-9">
-            <h2 className="text-2xl font-extrabold">Connect a provider</h2>
+          <form onSubmit={bill ? readKey : readNosana} {...pickable("connect")}>
+            <CardTitle on={path === "connect"} onPick={() => setPath("connect")}>
+              Connect a provider
+            </CardTitle>
             <p className="text-[15px] text-ink-2">
               {bill
                 ? "Paste a read-only API key. Clamp reads your billing history, nothing else."
@@ -582,8 +612,10 @@ export function LockFlow({ side }: { side: Side }) {
           </form>
 
           {bill ? (
-            <section className="flex flex-col gap-5 rounded-[36px] bg-surface p-6 md:p-9">
-              <h2 className="text-2xl font-extrabold">Or drop a bill file</h2>
+            <section {...pickable("other")}>
+              <CardTitle on={path === "other"} onPick={() => setPath("other")}>
+                Or drop a bill file
+              </CardTitle>
               <p className="text-[15px] text-ink-2">
                 A Vast.ai or RunPod billing export as JSON. It is read in your browser only and never uploaded.
               </p>
@@ -628,8 +660,10 @@ export function LockFlow({ side }: { side: Side }) {
               {fromFile && billResult}
             </section>
           ) : (
-            <section className="flex flex-col gap-5 rounded-[36px] bg-surface p-6 md:p-9">
-              <h2 className="text-2xl font-extrabold">Or type your numbers</h2>
+            <section {...pickable("other")}>
+              <CardTitle on={path === "other"} onPick={() => setPath("other")}>
+                Or type your numbers
+              </CardTitle>
               <p className="text-[15px] text-ink-2">
                 The GPU hours you rented out and what you earned in the last 30 days. They stay in your browser and only size the lock.
               </p>
