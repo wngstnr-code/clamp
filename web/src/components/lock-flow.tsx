@@ -5,9 +5,13 @@ import {
   BILL_WINDOW_SECS,
   type BillSummary,
   getIndex,
+  getNosanaEarnings,
   type IndexView,
   listSeries,
   lockSizeFromBill,
+  NOSANA_API,
+  type NosanaEarnings,
+  parseBillFile,
   parseRunpodBill,
   parseVastBill,
   quoteCostFor,
@@ -33,11 +37,18 @@ import { Icon } from "./icon";
 type Side = "bill" | "revenue";
 type Step = "connect" | "review" | "locked";
 /** What sizes the lock: GPU-hours and USD over a window, typed in or read from the provider. */
-type Bill = { classId: number; hours: number; spent: number; windowSecs: number; from: "typed" | "vast" | "runpod" };
+type Bill = { classId: number; hours: number; spent: number; windowSecs: number; from: keyof typeof SOURCE_LABEL };
 type Done = { sig: string; lock: PublicKey; claims: number; paid: number; s: SeriesView; hours: number; rate: number; autoRoll: boolean };
 type Provider = "vast" | "runpod";
 
 const DAY = 86400;
+const SOURCE_LABEL = {
+  typed: "typed in",
+  vast: "read from Vast.ai",
+  runpod: "read from RunPod",
+  file: "read from your file",
+  nosana: "read from Nosana",
+} as const;
 const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL ?? "https://clamp-backend.vercel.app";
 /** The index name of each class, used when the user names the GPU of a line the provider did not describe. */
 const GPU_NAME: Record<number, string> = { 1: "RTX 4090", 2: "H100 SXM" };
@@ -48,6 +59,13 @@ const PROXY_ERRORS: Record<string, string> = {
   provider_error: "The provider answered with an error. Try again in a minute.",
   provider_unreachable: "The provider did not answer in time. Try again in a minute.",
 };
+
+/** Nosana answers: jobs straight from the browser, the markets list through our route (it sends no CORS header). */
+async function nosanaJson(url: string): Promise<unknown> {
+  const res = await fetch(url.startsWith(`${NOSANA_API}/markets`) ? "/api/nosana-markets" : url, { headers: { Accept: "application/json" } });
+  if (!res.ok) throw new Error(`Nosana API ${res.status}`);
+  return res.json();
+}
 
 /** Reads the bill of the last 30 days through the stateless bill proxy (architecture 5.2). The key is never stored. */
 async function readBill(provider: Provider, key: string): Promise<BillSummary> {
@@ -107,6 +125,12 @@ export function LockFlow({ side }: { side: Side }) {
   const [named, setNamed] = useState(false);
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
+  const [fromFile, setFromFile] = useState(false);
+  // a raw provider file carries no window: the user names the days it covers
+  const [rawFile, setRawFile] = useState<string | null>(null);
+  const [fileDays, setFileDays] = useState({ from: "", to: "" });
+  const [node, setNode] = useState("");
+  const [nosana, setNosana] = useState<NosanaEarnings | null>(null);
   const [ticks, setTicks] = useState([false, false, false, false]);
   const [usdc, setUsdc] = useState<bigint | null>(null);
   const [busy, setBusy] = useState(false);
@@ -164,12 +188,68 @@ export function LockFlow({ side }: { side: Side }) {
     setNamed(false);
     try {
       setRead(await readBill(provider, key.trim()));
+      setFromFile(false);
       setKey(""); // the key is not kept, not even in memory
     } catch (err) {
       setReadError(err instanceof Error ? err.message : "The bill could not be read.");
     } finally {
       setReading(false);
     }
+  };
+
+  // A bill file is parsed in the browser only (parseBillFile), nothing leaves the page.
+  const readFile = (text: string, window?: { from: number; to: number }) => {
+    setReadError(null);
+    setRead(null);
+    setNamed(false);
+    try {
+      setRead(parseBillFile(text, window));
+      setFromFile(true);
+      setRawFile(null);
+    } catch (err) {
+      const m = err instanceof Error ? err.message : String(err);
+      if (/needs the window/.test(m)) setRawFile(text);
+      else setReadError(/JSON/.test(m) ? "This file is not JSON." : "This is not a Vast.ai or RunPod bill file Clamp can read.");
+    }
+  };
+  const pickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    setRawFile(null);
+    if (file) readFile(await file.text());
+  };
+  const readRaw = () => {
+    const from = Date.parse(`${fileDays.from}T00:00:00Z`) / 1000;
+    const to = Date.parse(`${fileDays.to}T00:00:00Z`) / 1000 + DAY; // the whole last day
+    if (!rawFile || !(to > from)) return setReadError("Pick the first and the last day the file covers.");
+    readFile(rawFile, { from, to });
+  };
+
+  const readNosana = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setReading(true);
+    setReadError(null);
+    setNosana(null);
+    try {
+      setNosana(await getNosanaEarnings(node.trim(), { fetchJson: nosanaJson }));
+    } catch (err) {
+      const m = err instanceof Error ? err.message : String(err);
+      setReadError(/not a Solana address/.test(m) ? "This is not a Solana address." : "The Nosana job history cannot be read right now.");
+    } finally {
+      setReading(false);
+    }
+  };
+  const nosanaClass = nosana?.byClass.find((b) => b.classId === form.classId) ?? null;
+  const useNosana = () => {
+    if (!nosana || !nosanaClass?.estGpuHours) return;
+    setEntered({
+      classId: nosanaClass.classId,
+      hours: nosanaClass.estGpuHours,
+      spent: nosanaClass.gpuEarn / 1e6,
+      windowSecs: nosana.windowSecs,
+      from: "nosana",
+    });
+    setStep("review");
   };
 
   // Lines the provider no longer describes count only when the user names their GPU (1 GPU each), never a guess.
@@ -187,7 +267,7 @@ export function LockFlow({ side }: { side: Side }) {
       hours: readClass.gpuHours,
       spent: readClass.gpuCost / 1e6,
       windowSecs: summary.windowSecs,
-      from: summary.provider,
+      from: fromFile ? "file" : summary.provider,
     });
     setStep("review");
   };
@@ -342,6 +422,32 @@ export function LockFlow({ side }: { side: Side }) {
               >
                 {reading ? "Reading your bill..." : "Read my bill"}
               </button>
+              <label className="flex cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-ink-2 hover:text-ink">
+                <Icon name="file-text" className="size-4" />
+                Or pick a bill file (JSON), read in your browser only
+                <input type="file" accept=".json,application/json" onChange={pickFile} className="sr-only" />
+              </label>
+              {rawFile && (
+                <div className="flex flex-col gap-3 rounded-[18px] bg-surface-2 p-4 text-sm">
+                  <p className="text-ink-2">This file does not say which days it covers. Pick the first and the last day.</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    {(["from", "to"] as const).map((k) => (
+                      <label key={k} className="flex flex-col gap-1">
+                        <span className="text-[13px] text-ink-2">{k === "from" ? "First day" : "Last day"}</span>
+                        <input
+                          type="date"
+                          value={fileDays[k]}
+                          onChange={(e) => setFileDays((d) => ({ ...d, [k]: e.target.value }))}
+                          className="min-w-0 rounded-[12px] bg-surface px-3 py-2 font-mono"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <button type="button" onClick={readRaw} className="h-11 rounded-full bg-ink text-sm font-semibold text-white">
+                    Read the file
+                  </button>
+                </div>
+              )}
               {readError && <p className="rounded-[14px] bg-[#fbe7e3] px-4 py-3 text-sm text-down">{readError}</p>}
               {summary && (
                 <div className="flex flex-col gap-3 rounded-[18px] bg-surface-2 p-4 text-sm">
@@ -376,13 +482,64 @@ export function LockFlow({ side }: { side: Side }) {
               )}
             </form>
           ) : (
-            <section className="flex flex-col gap-3 rounded-[36px] bg-surface p-6 md:p-8">
-              <h2 className="text-lg font-extrabold">Your earnings, typed in</h2>
+            <form onSubmit={readNosana} className="flex flex-col gap-4 rounded-[36px] bg-surface p-6 md:p-8">
+              <h2 className="text-lg font-extrabold">Or read your Nosana earnings</h2>
               <p className="text-sm text-ink-2">
-                Reading host earnings with a Vast.ai key is built but not tested with a real host account yet, so type the hours and
-                the amount from your last 30 days. They stay in your browser and only size the lock.
+                Paste your Nosana node address. Clamp reads the finished jobs of the last 30 days from the public Nosana job history.
+                No key needed. Vast.ai hosts type their numbers for now.
               </p>
-            </section>
+              <label className="flex flex-col gap-1.5 rounded-[18px] bg-surface-2 p-4">
+                <span className="text-[13px] text-ink-2">Node address</span>
+                <input
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={node}
+                  onChange={(e) => setNode(e.target.value)}
+                  className="min-w-0 bg-transparent font-mono text-base outline-none"
+                />
+              </label>
+              <button
+                disabled={reading || !node.trim()}
+                className="h-12 rounded-full bg-ink font-semibold text-white disabled:bg-line disabled:text-muted"
+              >
+                {reading ? "Reading the job history..." : "Read my earnings"}
+              </button>
+              {readError && <p className="rounded-[14px] bg-[#fbe7e3] px-4 py-3 text-sm text-down">{readError}</p>}
+              {nosana && (
+                <div className="flex flex-col gap-3 rounded-[18px] bg-surface-2 p-4 text-sm">
+                  <p>
+                    {nosana.jobs} finished {nosana.jobs === 1 ? "job" : "jobs"}, ${amount2(nosana.totalEarn / 1e6)} in{" "}
+                    {Math.round(nosana.windowSecs / DAY)} days.
+                  </p>
+                  {nosana.byClass.length === 0 && <p className="text-ink-2">No RTX 4090 or H100 jobs found.</p>}
+                  {nosana.byClass.map((b) => (
+                    <p key={b.classId} className="flex justify-between gap-3 font-mono">
+                      <span>{CLASS_NAMES[b.classId]}</span>
+                      <span>
+                        {b.estGpuHours ?? "n/a"} h, ${amount2(b.gpuEarn / 1e6)}
+                        {b.rate !== null ? `, ${usd4(b.rate / 1e6)}/hr` : ""}
+                      </span>
+                    </p>
+                  ))}
+                  {nosana.failedJobs > 0 && (
+                    <p className="text-[13px] text-ink-2">
+                      {nosana.failedJobs} failed {nosana.failedJobs === 1 ? "job" : "jobs"} ({nosana.failedHours} h) left out: whether
+                      Nosana pays for them is not checked.
+                    </p>
+                  )}
+                  {nosana.truncated && (
+                    <p className="text-[13px] text-ink-2">The history is longer than Clamp reads at once, so these numbers are a minimum.</p>
+                  )}
+                  {nosanaClass?.estGpuHours ? (
+                    <button type="button" onClick={useNosana} className="h-11 rounded-full bg-ink text-sm font-semibold text-white">
+                      Use {CLASS_NAMES[nosanaClass.classId]}: {nosanaClass.estGpuHours} GPU-hours
+                    </button>
+                  ) : (
+                    nosana.byClass.length > 0 && <p className="text-ink-2">No {CLASS_NAMES[form.classId]} jobs. Pick the other class.</p>
+                  )}
+                </div>
+              )}
+            </form>
           )}
         </div>
       </>
@@ -443,9 +600,7 @@ export function LockFlow({ side }: { side: Side }) {
             <div className="flex items-center justify-between gap-4">
               <h2 className="text-lg font-extrabold">
                 Your {bill ? "bill" : "earnings"}, last {Math.round(days)} days
-                <span className="ml-2 text-[13px] font-semibold text-ink-2">
-                  {entered.from === "typed" ? "typed in" : `read from ${entered.from === "vast" ? "Vast.ai" : "RunPod"}`}
-                </span>
+                <span className="ml-2 text-[13px] font-semibold text-ink-2">{SOURCE_LABEL[entered.from]}</span>
               </h2>
               <button onClick={() => setStep("connect")} className="text-sm font-semibold text-ink-2 hover:text-ink">
                 Change
