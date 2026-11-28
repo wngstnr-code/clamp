@@ -9,8 +9,13 @@ const PRODUCT = [
   ["Vault", "/vault"],
 ] as const;
 
-// X and GitHub join "Follow" once the handle exists and the repo is public (D-046).
-const FOLLOW = [["Solana Explorer", `https://explorer.solana.com/address/${PROGRAM}?cluster=devnet`]] as const;
+const REPO = "https://github.com/wngstnr-code/clamp";
+
+// X joins "Follow" once the handle exists.
+const FOLLOW = [
+  ["GitHub", REPO],
+  ["Solana Explorer", `https://explorer.solana.com/address/${PROGRAM}?cluster=devnet`],
+] as const;
 
 function Column({ title, links }: { title: string; links: readonly (readonly [string, string])[] }) {
   return (

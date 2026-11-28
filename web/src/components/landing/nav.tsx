@@ -5,6 +5,7 @@ const LINKS = [
   ["Index", "/prices"],
   ["Locks", "/lock/bill"],
   ["Vault", "/vault"],
+  ["GitHub", "https://github.com/wngstnr-code/clamp"],
 ] as const;
 
 // A long, thin pill: logo left, links centred on the page, one call to action right.
