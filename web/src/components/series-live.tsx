@@ -91,7 +91,8 @@ export function TradePanel({ address }: { address: string }) {
   const { setVisible } = useWalletModal();
   const [tab, setTab] = useState<Tab>("Buy");
   const [side, setSide] = useState(SIDE_UP);
-  const [text, setText] = useState("100");
+  // 10, not 100: on the thin devnet pool a 100 tUSDC buy moves the average price well above the fair value.
+  const [text, setText] = useState("10");
   const [busy, setBusy] = useState(false);
   const [sig, setSig] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
