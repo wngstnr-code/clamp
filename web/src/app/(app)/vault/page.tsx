@@ -132,7 +132,7 @@ export default async function VaultPage() {
           <p className="flex gap-3.5 rounded-[20px] bg-brand-soft px-[18px] py-3.5 text-sm">
             <Icon name="check" className="mt-0.5 size-5 shrink-0 text-brand" />
             The worst the vault can lose on one series is what it put into that series, at most 10% of its value when the series
-            opened. Trading cannot move the share price: only fees and settlement do.
+            opened. Trading cannot move the share price: only fees, index moves and settlement do.
           </p>
         </section>
         <VaultPanel />
