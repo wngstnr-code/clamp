@@ -82,17 +82,15 @@ function Steps({ step }: { step: Step }) {
     ["locked", "Lock"],
   ];
   const at = all.findIndex(([k]) => k === step);
+  // A progress bar, not buttons: thin segments that fill up, plain labels under them.
   return (
-    <ol className="flex items-center gap-2 text-sm font-semibold" aria-label="Steps">
+    <ol className="grid grid-cols-3 gap-2" aria-label="Progress">
       {all.map(([k, label], i) => (
-        <li key={k} className="flex items-center gap-2">
-          {i > 0 && <span className="h-px w-6 bg-line md:w-10" aria-hidden />}
-          <span
-            aria-current={i === at ? "step" : undefined}
-            className={`flex items-center gap-1.5 rounded-full px-4 py-2 ${i === at ? "bg-ink text-white" : i < at ? "bg-surface text-ink-2" : "bg-surface text-muted"}`}
-          >
+        <li key={k} aria-current={i === at ? "step" : undefined} className="flex flex-col gap-2">
+          <span className={`h-1.5 rounded-full ${i <= at ? "bg-brand" : "bg-line"}`} aria-hidden />
+          <span className={`flex items-center gap-1.5 text-[13px] ${i === at ? "font-bold text-ink" : i < at ? "text-ink-2" : "text-muted"}`}>
+            {i < at && <Icon name="check" className="size-3.5 text-brand" />}
             {label}
-            {i < at && <Icon name="check" className="size-3.5 text-up" />}
           </span>
         </li>
       ))}
@@ -340,7 +338,7 @@ export function LockFlow({ side }: { side: Side }) {
   if (step === "connect" || !entered) {
     return (
       <>
-        <div className="flex justify-end">
+        <div className="mt-8 max-w-[560px]">
           <Steps step="connect" />
         </div>
         <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_440px]">
@@ -386,7 +384,7 @@ export function LockFlow({ side }: { side: Side }) {
                 className="bg-transparent font-mono text-2xl outline-none placeholder:text-muted"
               />
             </label>
-            <button className="flex h-12 w-fit items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-[22px] font-medium text-white">
+            <button className="flex h-12 w-fit items-center gap-3 rounded-full bg-brand py-1.5 pr-1.5 pl-[22px] font-medium text-white hover:bg-brand-deep">
               Review the lock
               <span className="grid size-9 place-items-center rounded-full bg-white text-ink">
                 <Icon name="arrow-up-right" className="size-[17px]" />
@@ -609,7 +607,7 @@ export function LockFlow({ side }: { side: Side }) {
 
   return (
     <>
-      <div className="flex justify-end">
+      <div className="mt-8 max-w-[560px]">
         <Steps step="review" />
       </div>
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_440px]">
