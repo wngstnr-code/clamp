@@ -115,12 +115,18 @@ export function VaultPanel() {
             </button>
           ))}
         </div>
-        <label className={`flex flex-col gap-2 rounded-[18px] bg-surface-2 p-4 ring-1 ${short ? "ring-down" : "ring-transparent"}`}>
-          <span className="flex justify-between text-[13px] text-ink-2">
-            <span>{deposit ? "You deposit" : "You withdraw"}</span>
-            {bal && <span>{deposit ? `Balance ${amount2(micro(bal.usdc))}` : `Holding ${amount2(micro(bal.shares))}`}</span>}
+        <label className="flex flex-col gap-2.5">
+          <span className="flex justify-between gap-3">
+            <span className="text-[15px] font-medium">{deposit ? "You deposit" : "You withdraw"}</span>
+            {bal && (
+              <span className="text-[13px] text-ink-2">
+                {deposit ? `Balance ${amount2(micro(bal.usdc))}` : `Holding ${amount2(micro(bal.shares))}`}
+              </span>
+            )}
           </span>
-          <span className="flex items-center gap-3">
+          <span
+            className={`flex items-center gap-3 rounded-[18px] bg-surface-2 px-5 py-4 ring-1 focus-within:ring-2 focus-within:ring-ink ${short ? "ring-down" : "ring-transparent"}`}
+          >
             <input
               inputMode="decimal"
               value={text}

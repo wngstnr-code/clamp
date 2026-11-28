@@ -459,8 +459,8 @@ export function LockFlow({ side }: { side: Side }) {
             </button>
           ))}
         </div>
-        <label className="flex flex-col gap-1.5 rounded-[18px] bg-surface-2 p-4">
-          <span className="text-[13px] text-ink-2">
+        <label className="flex flex-col gap-2.5">
+          <span className="text-[15px] font-medium">
             {CLASS_NAMES[form.classId]} hours {bill ? "rented" : "rented out"}, last 30 days
           </span>
           <input
@@ -469,18 +469,18 @@ export function LockFlow({ side }: { side: Side }) {
             value={form.hours}
             onChange={(e) => setForm((f) => ({ ...f, hours: e.target.value }))}
             placeholder="for example 720"
-            className="bg-transparent font-mono text-2xl outline-none placeholder:text-muted"
+            className="rounded-[18px] bg-surface-2 px-5 py-4 font-mono text-2xl outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-ink"
           />
         </label>
-        <label className="flex flex-col gap-1.5 rounded-[18px] bg-surface-2 p-4">
-          <span className="text-[13px] text-ink-2">{bill ? "You spent, in USD" : "You earned, in USD"}</span>
+        <label className="flex flex-col gap-2.5">
+          <span className="text-[15px] font-medium">{bill ? "You spent, in USD" : "You earned, in USD"}</span>
           <input
             inputMode="decimal"
             required
             value={form.spent}
             onChange={(e) => setForm((f) => ({ ...f, spent: e.target.value }))}
             placeholder="for example 261.79"
-            className="bg-transparent font-mono text-2xl outline-none placeholder:text-muted"
+            className="rounded-[18px] bg-surface-2 px-5 py-4 font-mono text-2xl outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-ink"
           />
         </label>
         <button className="flex h-12 w-fit items-center gap-3 rounded-full bg-brand py-1.5 pr-1.5 pl-[22px] font-medium text-white hover:bg-brand-deep">
@@ -536,11 +536,11 @@ export function LockFlow({ side }: { side: Side }) {
                 );
               })}
             </div>
-            <div className="flex flex-col gap-2.5 rounded-[24px] bg-surface-2 p-5">
-              <label htmlFor="provider-field" className="text-sm text-ink-2">
+            <div className="flex flex-col gap-2.5">
+              <label htmlFor="provider-field" className="text-[15px] font-medium">
                 {bill ? `${providerName} API key, read-only` : "Nosana node address"}
               </label>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 rounded-[18px] bg-surface-2 px-5 py-4 focus-within:ring-2 focus-within:ring-ink">
                 <input
                   id="provider-field"
                   type={bill && !showKey ? "password" : "text"}
