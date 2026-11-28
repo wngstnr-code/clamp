@@ -99,19 +99,22 @@ export function FaucetPanel() {
   const noSol = info !== null && info.sol < 0.001;
 
   return (
-    <section className="flex flex-col gap-6 rounded-[36px] bg-surface p-6 md:p-9">
+    <section className="flex flex-col gap-5 rounded-[40px] bg-surface p-6 md:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1.5 text-[13px] font-semibold text-brand-deep">
+        <span className="flex items-center gap-2 rounded-full bg-brand-soft px-3.5 py-2 text-sm font-semibold text-brand">
           <Icon name="flask-conical" className="size-3.5" />
           Test tokens, devnet only
         </span>
         {publicKey && (
-          <span className="rounded-full bg-surface-2 px-3 py-1.5 font-mono text-[13px]">{short(publicKey.toBase58())}</span>
+          <span className="flex items-center gap-2.5 rounded-full bg-surface py-2 pr-4 pl-2 font-mono text-sm ring-1 ring-line">
+            <span className="size-7 rounded-full bg-brand-soft" />
+            {short(publicKey.toBase58())}
+          </span>
         )}
       </div>
       <p className="flex items-baseline gap-2">
         <span className="font-mono text-[64px] leading-none md:text-[96px]">1,000</span>
-        <span className="font-mono text-xl text-ink-2">tUSDC</span>
+        <span className="font-mono text-[22px] text-ink-2 md:text-[28px]">tUSDC</span>
       </p>
       <dl className="flex flex-col">
         {(
@@ -121,7 +124,7 @@ export function FaucetPanel() {
             ["Network", "Solana devnet"],
           ] as const
         ).map(([k, v]) => (
-          <div key={k} className="flex justify-between gap-4 border-t border-line py-4 text-sm">
+          <div key={k} className="flex justify-between gap-4 border-t border-line py-3.5 text-[15px]">
             <dt className="text-ink-2">{k}</dt>
             <dd className="text-right font-mono">{v}</dd>
           </div>
@@ -174,7 +177,7 @@ export function FaucetPanel() {
             You can claim again in {wait(next! - now)}
           </p>
           <p className="text-sm text-ink-2">One claim per wallet every 24 hours keeps the faucet fair for everyone.</p>
-          <button disabled className="h-12 w-fit rounded-full bg-line px-6 font-semibold text-muted">
+          <button disabled className="h-12 w-fit rounded-full bg-[#c9cdd6] px-6 font-semibold text-ink-2">
             Claim again at {utc(next!)} UTC
           </button>
         </div>
