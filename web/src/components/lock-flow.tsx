@@ -33,22 +33,24 @@ import { amount2, CLASS_NAMES, KIND_NAMES, micro, timeLeft } from "@/lib/market"
 import { openLock } from "@/lib/market-tx";
 import { Button } from "./button";
 import { Icon } from "./icon";
+import { Switch } from "./switch";
 
 type Side = "bill" | "revenue";
 type Step = "connect" | "review" | "locked";
 /** What sizes the lock: GPU-hours and USD over a window, typed in or read from the provider. */
-type Bill = { classId: number; hours: number; spent: number; windowSecs: number; from: keyof typeof SOURCE_LABEL };
+type Bill = { classId: number; hours: number; spent: number; windowSecs: number; from: keyof typeof SOURCE_LABEL; at: number | null };
 type Done = { sig: string; lock: PublicKey; claims: number; paid: number; s: SeriesView; hours: number; rate: number; autoRoll: boolean };
 type Provider = "vast" | "runpod";
 
 const DAY = 86400;
-const SOURCE_LABEL = {
-  typed: "typed in",
-  vast: "read from Vast.ai",
-  runpod: "read from RunPod",
-  file: "read from your file",
-  nosana: "read from Nosana",
-} as const;
+/** Where the numbers came from: the provider in the review header, or a note for typed and file input. */
+const SOURCE_LABEL: Record<"typed" | "vast" | "runpod" | "file" | "nosana", { name: string; mark: string | null; note: string }> = {
+  typed: { name: "", mark: null, note: "Typed in by you." },
+  vast: { name: "Vast.ai", mark: "V", note: "" },
+  runpod: { name: "RunPod", mark: "R", note: "" },
+  file: { name: "", mark: null, note: "Read in your browser from your file." },
+  nosana: { name: "Nosana", mark: "N", note: "" },
+};
 const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL ?? "https://clamp-backend.vercel.app";
 /** The index name of each class, used when the user names the GPU of a line the provider did not describe. */
 const GPU_NAME: Record<number, string> = { 1: "RTX 4090", 2: "H100 SXM" };
@@ -123,6 +125,10 @@ export function LockFlow({ side }: { side: Side }) {
   const [named, setNamed] = useState(false);
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [showKey, setShowKey] = useState(false);
+  const [unnamedAs, setUnnamedAs] = useState(1);
+  const [restText, setRestText] = useState("");
   const [fromFile, setFromFile] = useState(false);
   const [dragging, setDragging] = useState(false);
   // a raw provider file carries no window: the user names the days it covers
@@ -168,13 +174,21 @@ export function LockFlow({ side }: { side: Side }) {
   );
   const s = open.find((x) => x.address.toBase58() === pick) ?? open[0];
   const index = market && market !== "error" && entered ? (market.index.get(entered.classId) ?? null) : null;
+  // Hours until the series ends: proposed from the bill's pace, editable by the user (6 · Bill Lock, Review).
+  const restSecs = s ? Math.max(0, s.expiryTs - Math.max(now, s.startTs)) : 0;
+  const seriesKey = s?.address.toBase58();
+  useEffect(() => {
+    if (entered && restSecs > 0) setRestText(((entered.hours * restSecs) / entered.windowSecs).toFixed(1));
+    // Re-propose only when the series or the bill changes, not on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seriesKey, entered]);
 
   const submitBill = (e: React.FormEvent) => {
     e.preventDefault();
     const hours = Number(form.hours);
     const spent = Number(form.spent);
     if (!(hours > 0) || !(spent > 0)) return;
-    setEntered({ classId: form.classId, hours, spent, windowSecs: BILL_WINDOW_SECS, from: "typed" });
+    setEntered({ classId: form.classId, hours, spent, windowSecs: BILL_WINDOW_SECS, from: "typed", at: null });
     setStep("review");
   };
 
@@ -198,7 +212,7 @@ export function LockFlow({ side }: { side: Side }) {
 
   // A bill file is parsed in the browser only (parseBillFile), nothing leaves the page.
   const readFile = (text: string, window?: { from: number; to: number }) => {
-    setReadError(null);
+    setFileError(null);
     setRead(null);
     setNamed(false);
     try {
@@ -208,7 +222,7 @@ export function LockFlow({ side }: { side: Side }) {
     } catch (err) {
       const m = err instanceof Error ? err.message : String(err);
       if (/needs the window/.test(m)) setRawFile(text);
-      else setReadError(/JSON/.test(m) ? "This file is not JSON." : "This is not a Vast.ai or RunPod bill file Clamp can read.");
+      else setFileError(/JSON/.test(m) ? "This file is not JSON. Export the billing history as JSON." : "This is not a Vast.ai or RunPod bill file Clamp can read.");
     }
   };
   const takeFile = async (file: File | undefined) => {
@@ -228,7 +242,7 @@ export function LockFlow({ side }: { side: Side }) {
   const readRaw = () => {
     const from = Date.parse(`${fileDays.from}T00:00:00Z`) / 1000;
     const to = Date.parse(`${fileDays.to}T00:00:00Z`) / 1000 + DAY; // the whole last day
-    if (!rawFile || !(to > from)) return setReadError("Pick the first and the last day the file covers.");
+    if (!rawFile || !(to > from)) return setFileError("Pick the first and the last day the file covers.");
     readFile(rawFile, { from, to });
   };
 
@@ -246,16 +260,9 @@ export function LockFlow({ side }: { side: Side }) {
       setReading(false);
     }
   };
-  const nosanaClass = nosana?.byClass.find((b) => b.classId === form.classId) ?? null;
-  const useNosana = () => {
-    if (!nosana || !nosanaClass?.estGpuHours) return;
-    setEntered({
-      classId: nosanaClass.classId,
-      hours: nosanaClass.estGpuHours,
-      spent: nosanaClass.gpuEarn / 1e6,
-      windowSecs: nosana.windowSecs,
-      from: "nosana",
-    });
+  const useNosana = (b: NosanaEarnings["byClass"][number]) => {
+    if (!nosana || !b.estGpuHours) return;
+    setEntered({ classId: b.classId, hours: b.estGpuHours, spent: b.gpuEarn / 1e6, windowSecs: nosana.windowSecs, from: "nosana", at: nosana.to });
     setStep("review");
   };
 
@@ -263,18 +270,18 @@ export function LockFlow({ side }: { side: Side }) {
   const fixable = read ? read.unassigned.filter((l) => l.hours > 0 && l.gpuName === null) : [];
   const summary =
     read && named
-      ? summarizeBill(read.provider, read.from, read.to, read.lines.map((l) => (fixable.includes(l) ? assignLine(l, GPU_NAME[form.classId]!, 1) : l)))
+      ? summarizeBill(read.provider, read.from, read.to, read.lines.map((l) => (fixable.includes(l) ? assignLine(l, GPU_NAME[unnamedAs]!, 1) : l)))
       : read;
-  const readClass = summary?.byClass.find((b) => b.classId === form.classId) ?? null;
 
-  const useRead = () => {
-    if (!summary || !readClass) return;
+  const useRead = (b: BillSummary["byClass"][number]) => {
+    if (!summary) return;
     setEntered({
-      classId: readClass.classId,
-      hours: readClass.gpuHours,
-      spent: readClass.gpuCost / 1e6,
+      classId: b.classId,
+      hours: b.gpuHours,
+      spent: b.gpuCost / 1e6,
       windowSecs: summary.windowSecs,
       from: fromFile ? "file" : summary.provider,
+      at: fromFile ? null : summary.to,
     });
     setStep("review");
   };
@@ -336,99 +343,250 @@ export function LockFlow({ side }: { side: Side }) {
   }
 
   if (step === "connect" || !entered) {
+    // 6 · Bill Lock / 7 · Revenue Lock, Connect: "Connect a provider" next to a second way in.
+    const tiles: { id: Provider | "nosana"; name: string; soon?: boolean }[] = bill
+      ? [
+          { id: "vast", name: "Vast.ai" },
+          { id: "runpod", name: "RunPod" },
+        ]
+      : [
+          { id: "nosana", name: "Nosana" },
+          // host earnings by key are built but not tested with a host account yet (A18)
+          { id: "vast", name: "Vast.ai", soon: true },
+        ];
+    const providerName = bill ? (provider === "vast" ? "Vast.ai" : "RunPod") : "Nosana";
+    const field = bill ? key : node;
+
+    const billResult = summary && (
+      <div className="flex flex-col gap-3 rounded-[24px] bg-surface-2 p-5 text-sm">
+        <p className="font-semibold">
+          {summary.lines.length} {summary.lines.length === 1 ? "rental" : "rentals"}, ${amount2(summary.totalCost / 1e6)} in{" "}
+          {Math.round(summary.windowSecs / DAY)} days.
+        </p>
+        {summary.byClass.length === 0 && (
+          <p className="text-ink-2">Clamp covers RTX 4090 and H100 today. This bill has no hours on either class.</p>
+        )}
+        {summary.byClass.map((b) => (
+          <div key={b.classId} className="flex items-center justify-between gap-3 rounded-[18px] bg-surface p-4">
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-bold">{CLASS_NAMES[b.classId]}</span>
+              <span className="font-mono text-ink-2">
+                {b.gpuHours} h, ${amount2(b.gpuCost / 1e6)}, {usd4(b.rate / 1e6)}/hr
+              </span>
+            </span>
+            <button type="button" onClick={() => useRead(b)} className="h-10 shrink-0 rounded-full bg-brand px-5 font-semibold text-white hover:bg-brand-deep">
+              Use
+            </button>
+          </div>
+        ))}
+        {fixable.length > 0 && (
+          <div className="flex flex-col gap-2 text-[13px] leading-snug">
+            <label className="flex gap-2.5">
+              <input type="checkbox" checked={named} onChange={(e) => setNamed(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-ink" />
+              <span>
+                {fixable.length} {fixable.length === 1 ? "rental has" : "rentals have"} no GPU name any more, because the provider no
+                longer describes ended instances. Count {fixable.length === 1 ? "it" : "them"} as 1 GPU each of:
+              </span>
+            </label>
+            <select
+              value={unnamedAs}
+              onChange={(e) => setUnnamedAs(Number(e.target.value))}
+              aria-label="GPU of the unnamed rentals"
+              className="ml-6.5 w-fit rounded-[12px] bg-surface px-3 py-2 font-semibold"
+            >
+              {[1, 2].map((id) => (
+                <option key={id} value={id}>
+                  {CLASS_NAMES[id]}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+    );
+
+    const nosanaResult = nosana && (
+      <div className="flex flex-col gap-3 rounded-[24px] bg-surface-2 p-5 text-sm">
+        <p className="font-semibold">
+          {nosana.jobs} finished {nosana.jobs === 1 ? "job" : "jobs"}, ${amount2(nosana.totalEarn / 1e6)} in {Math.round(nosana.windowSecs / DAY)}{" "}
+          days.
+        </p>
+        {nosana.byClass.length === 0 && (
+          <p className="text-ink-2">Clamp covers RTX 4090 and H100 today. These earnings have no hours on either class.</p>
+        )}
+        {nosana.byClass.map((b) => (
+          <div key={b.classId} className="flex items-center justify-between gap-3 rounded-[18px] bg-surface p-4">
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="font-bold">{CLASS_NAMES[b.classId]}</span>
+              <span className="font-mono text-ink-2">
+                {b.estGpuHours ?? "n/a"} h, ${amount2(b.gpuEarn / 1e6)}
+                {b.rate !== null ? `, ${usd4(b.rate / 1e6)}/hr` : ""}
+              </span>
+            </span>
+            <button
+              type="button"
+              disabled={!b.estGpuHours}
+              onClick={() => useNosana(b)}
+              className="h-10 shrink-0 rounded-full bg-brand px-5 font-semibold text-white hover:bg-brand-deep disabled:bg-line disabled:text-muted"
+            >
+              Use
+            </button>
+          </div>
+        ))}
+        {nosana.failedJobs > 0 && (
+          <p className="text-[13px] text-ink-2">
+            {nosana.failedJobs} failed {nosana.failedJobs === 1 ? "job" : "jobs"} ({nosana.failedHours} h) left out: whether Nosana pays
+            for them is not checked.
+          </p>
+        )}
+        {nosana.truncated && <p className="text-[13px] text-ink-2">The history is longer than Clamp reads at once, so these numbers are a minimum.</p>}
+      </div>
+    );
+
+    const typed = (
+      <form onSubmit={submitBill} className="flex flex-col gap-4">
+        <div className="grid grid-cols-2 gap-3">
+          {[1, 2].map((id) => (
+            <button
+              type="button"
+              key={id}
+              onClick={() => setForm((f) => ({ ...f, classId: id }))}
+              aria-pressed={form.classId === id}
+              className={`flex h-14 items-center gap-3 rounded-[18px] px-4 font-bold ${form.classId === id ? "bg-surface ring-2 ring-ink" : "bg-surface-2"}`}
+            >
+              {CLASS_NAMES[id]}
+              {form.classId === id && <Icon name="check" className="ml-auto size-4" />}
+            </button>
+          ))}
+        </div>
+        <label className="flex flex-col gap-1.5 rounded-[18px] bg-surface-2 p-4">
+          <span className="text-[13px] text-ink-2">
+            {CLASS_NAMES[form.classId]} hours {bill ? "rented" : "rented out"}, last 30 days
+          </span>
+          <input
+            inputMode="decimal"
+            required
+            value={form.hours}
+            onChange={(e) => setForm((f) => ({ ...f, hours: e.target.value }))}
+            placeholder="for example 720"
+            className="bg-transparent font-mono text-2xl outline-none placeholder:text-muted"
+          />
+        </label>
+        <label className="flex flex-col gap-1.5 rounded-[18px] bg-surface-2 p-4">
+          <span className="text-[13px] text-ink-2">{bill ? "You spent, in USD" : "You earned, in USD"}</span>
+          <input
+            inputMode="decimal"
+            required
+            value={form.spent}
+            onChange={(e) => setForm((f) => ({ ...f, spent: e.target.value }))}
+            placeholder="for example 261.79"
+            className="bg-transparent font-mono text-2xl outline-none placeholder:text-muted"
+          />
+        </label>
+        <button className="flex h-12 w-fit items-center gap-3 rounded-full bg-brand py-1.5 pr-1.5 pl-[22px] font-medium text-white hover:bg-brand-deep">
+          Review the lock
+          <span className="grid size-9 place-items-center rounded-full bg-white text-ink">
+            <Icon name="arrow-up-right" className="size-[17px]" />
+          </span>
+        </button>
+      </form>
+    );
+
     return (
       <>
         <div className="mt-8 max-w-[560px]">
           <Steps step="connect" />
         </div>
-        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_440px]">
-          <form onSubmit={submitBill} className="flex flex-col gap-5 rounded-[36px] bg-surface p-6 ring-2 ring-ink md:p-9">
-            <h2 className="text-[22px] font-extrabold">Your last 30 days</h2>
-            <p className="text-sm text-ink-2">
-              Type the numbers from your {bill ? "GPU rental bill" : "GPU host earnings"}. They stay in your browser and only size the
-              lock.
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_520px]">
+          <form onSubmit={bill ? readKey : readNosana} className="flex flex-col gap-5 rounded-[36px] bg-surface p-6 ring-2 ring-ink md:p-9">
+            <h2 className="text-2xl font-extrabold">Connect a provider</h2>
+            <p className="text-[15px] text-ink-2">
+              {bill
+                ? "Paste a read-only API key. Clamp reads your billing history, nothing else."
+                : "Paste your Nosana node address. Clamp reads its finished jobs, nothing else."}
             </p>
             <div className="grid grid-cols-2 gap-3">
-              {[1, 2].map((id) => (
-                <button
-                  type="button"
-                  key={id}
-                  onClick={() => setForm((f) => ({ ...f, classId: id }))}
-                  aria-pressed={form.classId === id}
-                  className={`flex h-14 items-center gap-3 rounded-[18px] px-4 font-bold ${form.classId === id ? "bg-surface ring-2 ring-ink" : "bg-surface-2"}`}
-                >
-                  {CLASS_NAMES[id]}
-                  {form.classId === id && <Icon name="check" className="ml-auto size-4" />}
-                </button>
-              ))}
+              {tiles.map((t) => {
+                const on = bill ? provider === t.id : t.id === "nosana";
+                return (
+                  <button
+                    type="button"
+                    key={t.id}
+                    disabled={t.soon}
+                    onClick={() => bill && setProvider(t.id as Provider)}
+                    aria-pressed={on}
+                    className={`flex items-center gap-3 rounded-[20px] p-4 text-left disabled:cursor-not-allowed ${on ? "bg-surface ring-2 ring-ink" : "bg-surface-2"}`}
+                  >
+                    <span
+                      aria-hidden
+                      className={`grid size-9 shrink-0 place-items-center rounded-[10px] text-[15px] font-extrabold ${on ? "bg-surface-2" : "bg-surface"} ${t.soon ? "text-muted" : ""}`}
+                    >
+                      {t.name[0]}
+                    </span>
+                    <span className={`flex min-w-0 flex-col text-[17px] font-bold ${t.soon ? "text-muted" : ""}`}>
+                      {t.name}
+                      {t.soon && <span className="text-[13px] font-medium">coming later</span>}
+                    </span>
+                    {on && (
+                      <span className="ml-auto grid size-6 shrink-0 place-items-center rounded-full bg-ink text-white">
+                        <Icon name="check" className="size-3.5" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
-            <label className="flex flex-col gap-1.5 rounded-[18px] bg-surface-2 p-4">
-              <span className="text-[13px] text-ink-2">{CLASS_NAMES[form.classId]} hours {bill ? "rented" : "rented out"}</span>
-              <input
-                inputMode="decimal"
-                required
-                value={form.hours}
-                onChange={(e) => setForm((f) => ({ ...f, hours: e.target.value }))}
-                placeholder="for example 720"
-                className="bg-transparent font-mono text-2xl outline-none placeholder:text-muted"
-              />
-            </label>
-            <label className="flex flex-col gap-1.5 rounded-[18px] bg-surface-2 p-4">
-              <span className="text-[13px] text-ink-2">{bill ? "You spent, in USD" : "You earned, in USD"}</span>
-              <input
-                inputMode="decimal"
-                required
-                value={form.spent}
-                onChange={(e) => setForm((f) => ({ ...f, spent: e.target.value }))}
-                placeholder="for example 261.79"
-                className="bg-transparent font-mono text-2xl outline-none placeholder:text-muted"
-              />
-            </label>
-            <button className="flex h-12 w-fit items-center gap-3 rounded-full bg-brand py-1.5 pr-1.5 pl-[22px] font-medium text-white hover:bg-brand-deep">
-              Review the lock
+            <div className="flex flex-col gap-2.5 rounded-[24px] bg-surface-2 p-5">
+              <label htmlFor="provider-field" className="text-sm text-ink-2">
+                {bill ? `${providerName} API key, read-only` : "Nosana node address"}
+              </label>
+              <div className="flex items-center gap-3">
+                <input
+                  id="provider-field"
+                  type={bill && !showKey ? "password" : "text"}
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={field}
+                  onChange={(e) => (bill ? setKey : setNode)(e.target.value)}
+                  className="min-w-0 flex-1 bg-transparent font-mono text-xl outline-none"
+                />
+                {bill && (
+                  <button
+                    type="button"
+                    onClick={() => setShowKey((v) => !v)}
+                    className="flex shrink-0 items-center gap-1.5 text-sm text-ink-2 hover:text-ink"
+                  >
+                    <Icon name={showKey ? "eye-off" : "eye"} className="size-4" />
+                    {showKey ? "Hide" : "Show"}
+                  </button>
+                )}
+              </div>
+            </div>
+            <p className="flex gap-3 rounded-[18px] bg-brand-soft px-4 py-3.5 text-sm">
+              <Icon name="shield-check" className="mt-0.5 size-[18px] shrink-0 text-brand" />
+              {bill
+                ? `Your key passes through our server in memory to reach ${providerName} and is never stored or logged. Prefer not to share it? Use a bill file instead.`
+                : "The Nosana job history is public, so no key is needed. Nothing is stored. Vast.ai hosts: type your numbers instead."}
+            </p>
+            <button
+              disabled={reading || !field.trim()}
+              className="flex h-12 w-fit items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-[22px] text-[15px] font-medium text-white disabled:bg-line disabled:text-muted"
+            >
+              {reading ? (bill ? "Reading your bill..." : "Reading the job history...") : bill ? "Read my bill" : "Read my earnings"}
               <span className="grid size-9 place-items-center rounded-full bg-white text-ink">
                 <Icon name="arrow-up-right" className="size-[17px]" />
               </span>
             </button>
+            {readError && <p className="rounded-[14px] bg-[#fbe7e3] px-4 py-3 text-sm text-down">{readError}</p>}
+            {bill ? !fromFile && billResult : nosanaResult}
           </form>
+
           {bill ? (
-            <form onSubmit={readKey} className="flex flex-col gap-4 rounded-[36px] bg-surface p-6 md:p-8">
-              <h2 className="text-lg font-extrabold">Or read your bill for you</h2>
-              <p className="text-sm text-ink-2">
-                Paste a read-only key (Instances read and Billing read only). It passes through the Clamp server in memory to read
-                the last 30 days, and is never stored or logged.
+            <section className="flex flex-col gap-5 rounded-[36px] bg-surface p-6 md:p-9">
+              <h2 className="text-2xl font-extrabold">Or drop a bill file</h2>
+              <p className="text-[15px] text-ink-2">
+                A Vast.ai or RunPod billing export as JSON. It is read in your browser only and never uploaded.
               </p>
-              <div className="grid grid-cols-2 gap-3">
-                {(["vast", "runpod"] as const).map((p) => (
-                  <button
-                    type="button"
-                    key={p}
-                    onClick={() => setProvider(p)}
-                    aria-pressed={provider === p}
-                    className={`flex h-12 items-center gap-2 rounded-[16px] px-4 text-sm font-bold ${provider === p ? "bg-surface ring-2 ring-ink" : "bg-surface-2"}`}
-                  >
-                    {p === "vast" ? "Vast.ai" : "RunPod"}
-                    {provider === p && <Icon name="check" className="ml-auto size-4" />}
-                  </button>
-                ))}
-              </div>
-              <label className="flex flex-col gap-1.5 rounded-[18px] bg-surface-2 p-4">
-                <span className="text-[13px] text-ink-2">Read-only API key</span>
-                <input
-                  type="password"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={key}
-                  onChange={(e) => setKey(e.target.value)}
-                  className="bg-transparent font-mono text-base outline-none"
-                />
-              </label>
-              <button
-                disabled={reading || !key.trim()}
-                className="h-12 rounded-full bg-ink font-semibold text-white disabled:bg-line disabled:text-muted"
-              >
-                {reading ? "Reading your bill..." : "Read my bill"}
-              </button>
               <label
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -436,15 +594,17 @@ export function LockFlow({ side }: { side: Side }) {
                 }}
                 onDragLeave={() => setDragging(false)}
                 onDrop={dropFile}
-                className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[18px] border-2 border-dashed px-4 py-5 text-center text-sm ${dragging ? "border-ink bg-surface-2" : "border-line hover:border-ink-2"}`}
+                className={`flex h-[260px] cursor-pointer flex-col items-center justify-center gap-3 rounded-[28px] border-2 border-dashed bg-surface-2 p-10 text-center ${dragging ? "border-ink" : "border-[#c9cdd6] hover:border-ink-2"}`}
               >
-                <Icon name="file-text" className="size-5 text-ink-2" />
-                <span className="font-semibold">Or drop your bill file here</span>
-                <span className="text-[13px] text-ink-2">Vast.ai or RunPod billing JSON, or click to pick. Read in your browser only.</span>
+                <span className="grid size-14 place-items-center rounded-full bg-surface">
+                  <Icon name="upload" className="size-6" />
+                </span>
+                <span className="text-[17px] font-bold">Drop your bill file here</span>
+                <span className="text-sm text-ink-2">or browse your files</span>
                 <input type="file" accept=".json,application/json" onChange={pickFile} className="sr-only" />
               </label>
               {rawFile && (
-                <div className="flex flex-col gap-3 rounded-[18px] bg-surface-2 p-4 text-sm">
+                <div className="flex flex-col gap-3 rounded-[24px] bg-surface-2 p-5 text-sm">
                   <p className="text-ink-2">This file does not say which days it covers. Pick the first and the last day.</p>
                   <div className="grid grid-cols-2 gap-3">
                     {(["from", "to"] as const).map((k) => (
@@ -464,100 +624,28 @@ export function LockFlow({ side }: { side: Side }) {
                   </button>
                 </div>
               )}
-              {readError && <p className="rounded-[14px] bg-[#fbe7e3] px-4 py-3 text-sm text-down">{readError}</p>}
-              {summary && (
-                <div className="flex flex-col gap-3 rounded-[18px] bg-surface-2 p-4 text-sm">
-                  <p>
-                    {summary.lines.length} {summary.lines.length === 1 ? "rental" : "rentals"}, ${amount2(summary.totalCost / 1e6)} in{" "}
-                    {Math.round(summary.windowSecs / DAY)} days.
-                  </p>
-                  {summary.byClass.length === 0 && <p className="text-ink-2">No RTX 4090 or H100 usage found.</p>}
-                  {summary.byClass.map((b) => (
-                    <p key={b.classId} className="flex justify-between gap-3 font-mono">
-                      <span>{CLASS_NAMES[b.classId]}</span>
-                      <span>
-                        {b.gpuHours} h, ${amount2(b.gpuCost / 1e6)}, {usd4(b.rate / 1e6)}/hr
-                      </span>
-                    </p>
-                  ))}
-                  {fixable.length > 0 && (
-                    <label className="flex gap-2.5 text-[13px] leading-snug">
-                      <input type="checkbox" checked={named} onChange={(e) => setNamed(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-ink" />
-                      {fixable.length} {fixable.length === 1 ? "rental has" : "rentals have"} no GPU name any more (the provider does not
-                      describe ended instances). Count {fixable.length === 1 ? "it" : "them"} as 1x {CLASS_NAMES[form.classId]} each.
-                    </label>
-                  )}
-                  {readClass ? (
-                    <button type="button" onClick={useRead} className="h-11 rounded-full bg-ink text-sm font-semibold text-white">
-                      Use {CLASS_NAMES[readClass.classId]}: {readClass.gpuHours} GPU-hours
-                    </button>
-                  ) : (
-                    summary.byClass.length > 0 && <p className="text-ink-2">No {CLASS_NAMES[form.classId]} usage. Pick the other class.</p>
-                  )}
-                </div>
-              )}
-            </form>
+              {fileError && <p className="rounded-[14px] bg-[#fbe7e3] px-4 py-3 text-sm text-down">{fileError}</p>}
+              {fromFile && billResult}
+            </section>
           ) : (
-            <form onSubmit={readNosana} className="flex flex-col gap-4 rounded-[36px] bg-surface p-6 md:p-8">
-              <h2 className="text-lg font-extrabold">Or read your Nosana earnings</h2>
-              <p className="text-sm text-ink-2">
-                Paste your Nosana node address. Clamp reads the finished jobs of the last 30 days from the public Nosana job history.
-                No key needed. Vast.ai hosts type their numbers for now.
+            <section className="flex flex-col gap-5 rounded-[36px] bg-surface p-6 md:p-9">
+              <h2 className="text-2xl font-extrabold">Or type your numbers</h2>
+              <p className="text-[15px] text-ink-2">
+                The GPU hours you rented out and what you earned in the last 30 days. They stay in your browser and only size the lock.
               </p>
-              <label className="flex flex-col gap-1.5 rounded-[18px] bg-surface-2 p-4">
-                <span className="text-[13px] text-ink-2">Node address</span>
-                <input
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={node}
-                  onChange={(e) => setNode(e.target.value)}
-                  className="min-w-0 bg-transparent font-mono text-base outline-none"
-                />
-              </label>
-              <button
-                disabled={reading || !node.trim()}
-                className="h-12 rounded-full bg-ink font-semibold text-white disabled:bg-line disabled:text-muted"
-              >
-                {reading ? "Reading the job history..." : "Read my earnings"}
-              </button>
-              {readError && <p className="rounded-[14px] bg-[#fbe7e3] px-4 py-3 text-sm text-down">{readError}</p>}
-              {nosana && (
-                <div className="flex flex-col gap-3 rounded-[18px] bg-surface-2 p-4 text-sm">
-                  <p>
-                    {nosana.jobs} finished {nosana.jobs === 1 ? "job" : "jobs"}, ${amount2(nosana.totalEarn / 1e6)} in{" "}
-                    {Math.round(nosana.windowSecs / DAY)} days.
-                  </p>
-                  {nosana.byClass.length === 0 && <p className="text-ink-2">No RTX 4090 or H100 jobs found.</p>}
-                  {nosana.byClass.map((b) => (
-                    <p key={b.classId} className="flex justify-between gap-3 font-mono">
-                      <span>{CLASS_NAMES[b.classId]}</span>
-                      <span>
-                        {b.estGpuHours ?? "n/a"} h, ${amount2(b.gpuEarn / 1e6)}
-                        {b.rate !== null ? `, ${usd4(b.rate / 1e6)}/hr` : ""}
-                      </span>
-                    </p>
-                  ))}
-                  {nosana.failedJobs > 0 && (
-                    <p className="text-[13px] text-ink-2">
-                      {nosana.failedJobs} failed {nosana.failedJobs === 1 ? "job" : "jobs"} ({nosana.failedHours} h) left out: whether
-                      Nosana pays for them is not checked.
-                    </p>
-                  )}
-                  {nosana.truncated && (
-                    <p className="text-[13px] text-ink-2">The history is longer than Clamp reads at once, so these numbers are a minimum.</p>
-                  )}
-                  {nosanaClass?.estGpuHours ? (
-                    <button type="button" onClick={useNosana} className="h-11 rounded-full bg-ink text-sm font-semibold text-white">
-                      Use {CLASS_NAMES[nosanaClass.classId]}: {nosanaClass.estGpuHours} GPU-hours
-                    </button>
-                  ) : (
-                    nosana.byClass.length > 0 && <p className="text-ink-2">No {CLASS_NAMES[form.classId]} jobs. Pick the other class.</p>
-                  )}
-                </div>
-              )}
-            </form>
+              {typed}
+            </section>
           )}
         </div>
+        {bill && (
+          <details className="group mt-6 rounded-[36px] bg-surface p-6 md:p-9">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[17px] font-bold [&::-webkit-details-marker]:hidden">
+              Or type the numbers from your last bill
+              <Icon name="chevron-down" className="size-5 text-ink-2 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="mt-5 max-w-[560px]">{typed}</div>
+          </details>
+        )}
       </>
     );
   }
@@ -567,12 +655,13 @@ export function LockFlow({ side }: { side: Side }) {
   const indexPrice = index ? micro(index.lastPrice) : null;
   const diff = indexPrice ? ((rate - indexPrice) / indexPrice) * 100 : null;
   const days = entered.windowSecs / DAY;
-  // spec 10.1 via the SDK: claims = hours_rest * W / f, the same pace as the bill window (D-063)
-  const size = s ? lockSizeFromBill(entered.hours, s, now, entered.windowSecs) : null;
+  // The user may change the hours until the series ends. Those hours at the same pace are an equivalent
+  // bill, so lockSizeFromBill gives claims = hours_rest * W / f (spec 10.1) and the full-period hours (D-063).
+  const rest = Number(restText);
+  const size = s && restSecs > 0 && rest >= 0 && Number.isFinite(rest) ? lockSizeFromBill((rest * entered.windowSecs) / restSecs, s, now, entered.windowSecs) : null;
   const claimsMicro = size?.claims ?? 0n;
   const claims = micro(claimsMicro);
   const f = size ? Number(size.fractionLeftPpm) / 1e6 : 0;
-  const hoursLeft = s ? (entered.hours * Math.max(0, s.expiryTs - Math.max(now, s.startTs))) / entered.windowSecs : 0;
   const quote = s && index && claimsMicro > 0n ? quoteCostFor(s, index, sideId, claimsMicro, now) : null;
   const cost = quote && !quote.blocked ? quote.usdcIn : null;
   const fee = s ? Number(s.tradeFeeBps) / 100 : 1;
@@ -610,15 +699,27 @@ export function LockFlow({ side }: { side: Side }) {
       <div className="mt-8 max-w-[560px]">
         <Steps step="review" />
       </div>
-      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_440px]">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_500px]">
         <div className="flex flex-col gap-6">
           <section className="flex flex-col gap-4 rounded-[36px] bg-surface p-6 md:p-8">
             <div className="flex items-center justify-between gap-4">
-              <h2 className="text-lg font-extrabold">
-                Your {bill ? "bill" : "earnings"}, last {Math.round(days)} days
-                <span className="ml-2 text-[13px] font-semibold text-ink-2">{SOURCE_LABEL[entered.from]}</span>
-              </h2>
-              <button onClick={() => setStep("connect")} className="text-sm font-semibold text-ink-2 hover:text-ink">
+              <div className="flex min-w-0 items-center gap-3.5">
+                <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-surface-2 font-extrabold">
+                  {SOURCE_LABEL[entered.from].mark ?? <Icon name="file-text" className="size-[18px]" />}
+                </span>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <h2 className="text-xl font-extrabold">
+                    Your {SOURCE_LABEL[entered.from].name ? `${SOURCE_LABEL[entered.from].name} ` : ""}
+                    {bill ? "bill" : "earnings"}, last {Math.round(days)} days
+                  </h2>
+                  <span className="text-sm text-ink-2">
+                    {entered.at !== null
+                      ? `Read at ${new Date(entered.at * 1000).toISOString().slice(11, 16)} UTC.`
+                      : SOURCE_LABEL[entered.from].note}
+                  </span>
+                </span>
+              </div>
+              <button onClick={() => setStep("connect")} className="h-12 shrink-0 px-2 text-[15px] font-medium hover:text-ink-2">
                 Change
               </button>
             </div>
@@ -630,9 +731,9 @@ export function LockFlow({ side }: { side: Side }) {
                   [bill ? "Your rate" : "You earn", `${usd4(rate)} /hr`],
                 ] as const
               ).map(([k, v]) => (
-                <div key={k} className="flex flex-col gap-1 rounded-[18px] bg-surface-2 p-4">
-                  <span className="text-[13px] text-ink-2">{k}</span>
-                  <span className="font-mono text-xl">{v}</span>
+                <div key={k} className="flex min-w-0 flex-col gap-1.5 rounded-[22px] bg-surface-2 p-5">
+                  <span className="text-sm text-ink-2">{k}</span>
+                  <span className="font-mono text-[22px] md:text-[26px]">{v}</span>
                 </div>
               ))}
             </div>
@@ -687,22 +788,22 @@ export function LockFlow({ side }: { side: Side }) {
             )}
           </section>
 
-          {s && size && (
-            <section className="flex flex-col gap-3 rounded-[36px] bg-surface p-6 md:p-8">
-              <h2 className="text-lg font-extrabold">GPU hours this lock covers</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="flex flex-col gap-1 rounded-[18px] bg-surface-2 p-4">
-                  <span className="text-[13px] text-ink-2">Until this series ends</span>
-                  <span className="font-mono text-xl">{hoursLeft.toFixed(1)} h</span>
-                </div>
-                <div className="flex flex-col gap-1 rounded-[18px] bg-surface-2 p-4">
-                  <span className="text-[13px] text-ink-2">Per full period, stored in the lock</span>
-                  <span className="font-mono text-xl">{size.hours} h</span>
-                </div>
-              </div>
-              <p className="text-[13px] text-ink-2">
-                About {(entered.hours / days).toFixed(1)} hours a day, the pace of your {bill ? "bill" : "earnings"}. To cover a
-                different pace, change the numbers.
+          {s && restSecs > 0 && (
+            <section className="flex flex-col gap-3.5 rounded-[36px] bg-surface p-6 md:p-8">
+              <h2 className="text-xl font-extrabold">{bill ? "GPU hours" : "Rented hours"} until the series ends</h2>
+              <label className="flex items-center justify-between gap-4 rounded-[24px] bg-surface-2 p-5">
+                <input
+                  inputMode="decimal"
+                  value={restText}
+                  onChange={(e) => setRestText(e.target.value)}
+                  aria-label={`${bill ? "GPU" : "Rented"} hours until the series ends`}
+                  className="w-full min-w-0 bg-transparent font-mono text-[32px] outline-none"
+                />
+                <span className="shrink-0 text-right text-[15px] text-ink-2">hours, from your last {Math.round(days)} days</span>
+              </label>
+              <p className="text-sm text-ink-2">
+                About {(entered.hours / days).toFixed(1)} hours a day. Change it if the next days will be different.
+                {size && size.hours > 0 && ` The lock keeps ${size.hours} hours per full period for auto-roll.`}
               </p>
             </section>
           )}
@@ -758,13 +859,7 @@ export function LockFlow({ side }: { side: Side }) {
                   </label>
                 ))}
               </fieldset>
-              <label className="flex gap-2.5 rounded-[14px] bg-surface-2 px-4 py-3 text-[13px] leading-snug">
-                <input type="checkbox" checked={autoRoll} onChange={(e) => setAutoRoll(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-ink" />
-                <span>
-                  <span className="font-bold">Roll into the next series.</span> After settlement, the payout buys the same hours in the
-                  next {KIND_NAMES[s.kind].toLowerCase()} series, so you do not have to lock again. You can turn it off in Positions.
-                </span>
-              </label>
+              <Switch on={autoRoll} onChange={setAutoRoll} label={`Roll into the next ${KIND_NAMES[s.kind].toLowerCase()} series`} />
               {!wallet ? (
                 <button onClick={() => setVisible(true)} className="h-12 rounded-full bg-ink font-semibold text-white">
                   Connect wallet
