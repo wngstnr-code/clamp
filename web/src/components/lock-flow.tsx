@@ -549,7 +549,7 @@ export function LockFlow({ side }: { side: Side }) {
                   >
                     <span
                       aria-hidden
-                      className={`grid size-9 shrink-0 place-items-center rounded-[10px] text-[15px] font-extrabold ${on ? "bg-surface-2" : "bg-surface"} ${t.soon ? "text-muted" : ""}`}
+                      className={`hidden size-9 shrink-0 place-items-center rounded-[10px] sm:grid text-[15px] font-extrabold ${on ? "bg-surface-2" : "bg-surface"} ${t.soon ? "text-muted" : ""}`}
                     >
                       {t.name[0]}
                     </span>
