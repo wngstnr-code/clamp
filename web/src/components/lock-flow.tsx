@@ -1,6 +1,23 @@
 "use client";
 
-import { getIndex, type IndexView, listSeries, quoteCostFor, type SeriesView, SIDE_DOWN, SIDE_UP, TUSDC_MINT } from "@clamp/sdk";
+import {
+  assignLine,
+  BILL_WINDOW_SECS,
+  type BillSummary,
+  getIndex,
+  type IndexView,
+  listSeries,
+  lockSizeFromBill,
+  parseRunpodBill,
+  parseVastBill,
+  quoteCostFor,
+  type SeriesView,
+  SIDE_DOWN,
+  SIDE_UP,
+  summarizeBill,
+  TUSDC_MINT,
+} from "@clamp/sdk";
+import type { PublicKey } from "@solana/web3.js";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
@@ -9,16 +26,36 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usd4 } from "@/lib/live-index";
 import { amount2, CLASS_NAMES, KIND_NAMES, micro, timeLeft } from "@/lib/market";
-import { trade } from "@/lib/market-tx";
+import { openLock } from "@/lib/market-tx";
 import { Button } from "./button";
 import { Icon } from "./icon";
 
 type Side = "bill" | "revenue";
 type Step = "connect" | "review" | "locked";
-type Bill = { classId: number; hours: number; spent: number };
-type Done = { sig: string; claims: number; paid: number; s: SeriesView; hours: number; rate: number };
+/** What sizes the lock: GPU-hours and USD over a window, typed in or read from the provider. */
+type Bill = { classId: number; hours: number; spent: number; windowSecs: number; from: "typed" | "vast" | "runpod" };
+type Done = { sig: string; lock: PublicKey; claims: number; paid: number; s: SeriesView; hours: number; rate: number; autoRoll: boolean };
+type Provider = "vast" | "runpod";
 
 const DAY = 86400;
+const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL ?? "https://clamp-backend.vercel.app";
+/** The index name of each class, used when the user names the GPU of a line the provider did not describe. */
+const GPU_NAME: Record<number, string> = { 1: "RTX 4090", 2: "H100 SXM" };
+
+const PROXY_ERRORS: Record<string, string> = {
+  missing_key: "Paste a key first.",
+  bad_key: "The provider refused this key. Check that it is a read-only key with billing read.",
+  provider_error: "The provider answered with an error. Try again in a minute.",
+  provider_unreachable: "The provider did not answer in time. Try again in a minute.",
+};
+
+/** Reads the bill of the last 30 days through the stateless bill proxy (architecture 5.2). The key is never stored. */
+async function readBill(provider: Provider, key: string): Promise<BillSummary> {
+  const r = await fetch(`${BACKEND}/bill/${provider}`, { method: "POST", headers: { "X-Provider-Key": key }, cache: "no-store" });
+  const body = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(PROXY_ERRORS[body?.error] ?? `The bill proxy failed (${r.status}).`);
+  return provider === "vast" ? parseVastBill(body) : parseRunpodBill(body);
+}
 
 function Steps({ step }: { step: Step }) {
   const all: [Step, string][] = [
@@ -46,8 +83,9 @@ function Steps({ step }: { step: Step }) {
 }
 
 /**
- * Bill Lock (buys UP) and Revenue Lock (buys DOWN), spec 10. The user types the numbers of the last
- * 30 days; Clamp proposes hours and claims with `claims = hours * W / f` and buys them through the pool.
+ * Bill Lock (UP) and Revenue Lock (DOWN), spec 10. The user reads a bill with a read-only key or types
+ * the numbers of the last 30 days; `lockSizeFromBill` sizes the lock and `open_lock` buys the claims
+ * into the lock's escrow.
  */
 export function LockFlow({ side }: { side: Side }) {
   const bill = side === "bill";
@@ -62,7 +100,13 @@ export function LockFlow({ side }: { side: Side }) {
   const [entered, setEntered] = useState<Bill | null>(null);
   const [market, setMarket] = useState<{ series: SeriesView[]; index: Map<number, IndexView | null> } | null | "error">(null);
   const [pick, setPick] = useState<string | null>(null);
-  const [hoursText, setHoursText] = useState("");
+  const [autoRoll, setAutoRoll] = useState(false);
+  const [provider, setProvider] = useState<Provider>("vast");
+  const [key, setKey] = useState("");
+  const [read, setRead] = useState<BillSummary | null>(null);
+  const [named, setNamed] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [readError, setReadError] = useState<string | null>(null);
   const [ticks, setTicks] = useState([false, false, false, false]);
   const [usdc, setUsdc] = useState<bigint | null>(null);
   const [busy, setBusy] = useState(false);
@@ -102,20 +146,49 @@ export function LockFlow({ side }: { side: Side }) {
   const s = open.find((x) => x.address.toBase58() === pick) ?? open[0];
   const index = market && market !== "error" && entered ? (market.index.get(entered.classId) ?? null) : null;
 
-  // Hours the user expects until the series ends, proposed from the last 30 days.
-  const proposed = entered && s ? (entered.hours / 30) * ((s.expiryTs - now) / DAY) : 0;
-  useEffect(() => {
-    if (s) setHoursText(proposed.toFixed(1));
-    // Re-propose only when the series or the bill changes, not on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s?.address.toBase58(), entered]);
-
   const submitBill = (e: React.FormEvent) => {
     e.preventDefault();
     const hours = Number(form.hours);
     const spent = Number(form.spent);
     if (!(hours > 0) || !(spent > 0)) return;
-    setEntered({ classId: form.classId, hours, spent });
+    setEntered({ classId: form.classId, hours, spent, windowSecs: BILL_WINDOW_SECS, from: "typed" });
+    setStep("review");
+  };
+
+  const readKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!key.trim()) return;
+    setReading(true);
+    setReadError(null);
+    setRead(null);
+    setNamed(false);
+    try {
+      setRead(await readBill(provider, key.trim()));
+      setKey(""); // the key is not kept, not even in memory
+    } catch (err) {
+      setReadError(err instanceof Error ? err.message : "The bill could not be read.");
+    } finally {
+      setReading(false);
+    }
+  };
+
+  // Lines the provider no longer describes count only when the user names their GPU (1 GPU each), never a guess.
+  const fixable = read ? read.unassigned.filter((l) => l.hours > 0 && l.gpuName === null) : [];
+  const summary =
+    read && named
+      ? summarizeBill(read.provider, read.from, read.to, read.lines.map((l) => (fixable.includes(l) ? assignLine(l, GPU_NAME[form.classId]!, 1) : l)))
+      : read;
+  const readClass = summary?.byClass.find((b) => b.classId === form.classId) ?? null;
+
+  const useRead = () => {
+    if (!summary || !readClass) return;
+    setEntered({
+      classId: readClass.classId,
+      hours: readClass.gpuHours,
+      spent: readClass.gpuCost / 1e6,
+      windowSecs: summary.windowSecs,
+      from: summary.provider,
+    });
     setStep("review");
   };
 
@@ -129,8 +202,9 @@ export function LockFlow({ side }: { side: Side }) {
             Your {bill ? "bill" : "revenue"} is locked.
           </h2>
           <p className="max-w-[460px] text-ink-2">
-            {amount2(done.claims)} {sideName} now sit in your wallet. If the {CLASS_NAMES[done.s.classId]} average{" "}
-            {bill ? "rises" : "falls"} inside the band, they pay back the {bill ? "extra rent" : "lost revenue"}.
+            {amount2(done.claims)} {sideName} now sit in your lock on Solana. If the {CLASS_NAMES[done.s.classId]} average{" "}
+            {bill ? "rises" : "falls"} inside the band, they pay back the {bill ? "extra rent" : "lost revenue"}. Close it any time
+            before the series closes, or after settlement.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button href="/positions">See it in Positions</Button>
@@ -152,11 +226,13 @@ export function LockFlow({ side }: { side: Side }) {
           {(
             [
               ["Class", CLASS_NAMES[done.s.classId]],
-              ["Hours", `${done.hours.toFixed(1)} until ${new Date(done.s.expiryTs * 1000).toUTCString().slice(5, 11)}`],
+              ["GPU-hours per period", `${done.hours}`],
               [bill ? "Your rate" : "Your earnings", `${usd4(done.rate)} /hr`],
               ["Band", `${usd4(micro(done.s.lower))} to ${usd4(micro(done.s.upper))}`],
               ["Claims held", `${amount2(done.claims)} ${sideName}`],
               ["Paid", `${amount2(done.paid)} tUSDC`],
+              ["Auto-roll", done.autoRoll ? "on" : "off"],
+              ["Lock account", `${done.lock.toBase58().slice(0, 4)}...${done.lock.toBase58().slice(-4)}`],
             ] as const
           ).map(([k, v]) => (
             <div key={k} className="flex justify-between gap-4 text-sm">
@@ -228,13 +304,86 @@ export function LockFlow({ side }: { side: Side }) {
               </span>
             </button>
           </form>
-          <section className="flex flex-col gap-3 rounded-[36px] bg-surface p-6 md:p-8">
-            <h2 className="text-lg font-extrabold">Reading your bill for you</h2>
-            <p className="text-sm text-ink-2">
-              Connecting a read-only Vast.ai or RunPod key, or dropping an invoice file, is not live yet. Until then, type the hours and
-              the amount from your last bill. Nothing is stored.
-            </p>
-          </section>
+          {bill ? (
+            <form onSubmit={readKey} className="flex flex-col gap-4 rounded-[36px] bg-surface p-6 md:p-8">
+              <h2 className="text-lg font-extrabold">Or read your bill for you</h2>
+              <p className="text-sm text-ink-2">
+                Paste a read-only key (Instances read and Billing read only). It passes through the Clamp server in memory to read
+                the last 30 days, and is never stored or logged.
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                {(["vast", "runpod"] as const).map((p) => (
+                  <button
+                    type="button"
+                    key={p}
+                    onClick={() => setProvider(p)}
+                    aria-pressed={provider === p}
+                    className={`flex h-12 items-center gap-2 rounded-[16px] px-4 text-sm font-bold ${provider === p ? "bg-surface ring-2 ring-ink" : "bg-surface-2"}`}
+                  >
+                    {p === "vast" ? "Vast.ai" : "RunPod"}
+                    {provider === p && <Icon name="check" className="ml-auto size-4" />}
+                  </button>
+                ))}
+              </div>
+              <label className="flex flex-col gap-1.5 rounded-[18px] bg-surface-2 p-4">
+                <span className="text-[13px] text-ink-2">Read-only API key</span>
+                <input
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={key}
+                  onChange={(e) => setKey(e.target.value)}
+                  className="bg-transparent font-mono text-base outline-none"
+                />
+              </label>
+              <button
+                disabled={reading || !key.trim()}
+                className="h-12 rounded-full bg-ink font-semibold text-white disabled:bg-line disabled:text-muted"
+              >
+                {reading ? "Reading your bill..." : "Read my bill"}
+              </button>
+              {readError && <p className="rounded-[14px] bg-[#fbe7e3] px-4 py-3 text-sm text-down">{readError}</p>}
+              {summary && (
+                <div className="flex flex-col gap-3 rounded-[18px] bg-surface-2 p-4 text-sm">
+                  <p>
+                    {summary.lines.length} {summary.lines.length === 1 ? "rental" : "rentals"}, ${amount2(summary.totalCost / 1e6)} in{" "}
+                    {Math.round(summary.windowSecs / DAY)} days.
+                  </p>
+                  {summary.byClass.length === 0 && <p className="text-ink-2">No RTX 4090 or H100 usage found.</p>}
+                  {summary.byClass.map((b) => (
+                    <p key={b.classId} className="flex justify-between gap-3 font-mono">
+                      <span>{CLASS_NAMES[b.classId]}</span>
+                      <span>
+                        {b.gpuHours} h, ${amount2(b.gpuCost / 1e6)}, {usd4(b.rate / 1e6)}/hr
+                      </span>
+                    </p>
+                  ))}
+                  {fixable.length > 0 && (
+                    <label className="flex gap-2.5 text-[13px] leading-snug">
+                      <input type="checkbox" checked={named} onChange={(e) => setNamed(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-ink" />
+                      {fixable.length} {fixable.length === 1 ? "rental has" : "rentals have"} no GPU name any more (the provider does not
+                      describe ended instances). Count {fixable.length === 1 ? "it" : "them"} as 1x {CLASS_NAMES[form.classId]} each.
+                    </label>
+                  )}
+                  {readClass ? (
+                    <button type="button" onClick={useRead} className="h-11 rounded-full bg-ink text-sm font-semibold text-white">
+                      Use {CLASS_NAMES[readClass.classId]}: {readClass.gpuHours} GPU-hours
+                    </button>
+                  ) : (
+                    summary.byClass.length > 0 && <p className="text-ink-2">No {CLASS_NAMES[form.classId]} usage. Pick the other class.</p>
+                  )}
+                </div>
+              )}
+            </form>
+          ) : (
+            <section className="flex flex-col gap-3 rounded-[36px] bg-surface p-6 md:p-8">
+              <h2 className="text-lg font-extrabold">Your earnings, typed in</h2>
+              <p className="text-sm text-ink-2">
+                Reading host earnings with a Vast.ai key is built but not tested with a real host account yet, so type the hours and
+                the amount from your last 30 days. They stay in your browser and only size the lock.
+              </p>
+            </section>
+          )}
         </div>
       </>
     );
@@ -244,11 +393,13 @@ export function LockFlow({ side }: { side: Side }) {
   const rate = entered.spent / entered.hours;
   const indexPrice = index ? micro(index.lastPrice) : null;
   const diff = indexPrice ? ((rate - indexPrice) / indexPrice) * 100 : null;
-  const hours = Number(hoursText);
-  const f = s ? (s.expiryTs - now) / (s.expiryTs - s.startTs) : 0;
-  const W = s ? micro(s.upper - s.lower) : 0;
-  const claims = s && hours > 0 && f > 0 ? (hours * W) / f : 0;
-  const claimsMicro = BigInt(Math.floor(claims * 1e6));
+  const days = entered.windowSecs / DAY;
+  // spec 10.1 via the SDK: claims = hours_rest * W / f, the same pace as the bill window (D-063)
+  const size = s ? lockSizeFromBill(entered.hours, s, now, entered.windowSecs) : null;
+  const claimsMicro = size?.claims ?? 0n;
+  const claims = micro(claimsMicro);
+  const f = size ? Number(size.fractionLeftPpm) / 1e6 : 0;
+  const hoursLeft = s ? (entered.hours * Math.max(0, s.expiryTs - Math.max(now, s.startTs))) / entered.windowSecs : 0;
   const quote = s && index && claimsMicro > 0n ? quoteCostFor(s, index, sideId, claimsMicro, now) : null;
   const cost = quote && !quote.blocked ? quote.usdcIn : null;
   const fee = s ? Number(s.tradeFeeBps) / 100 : 1;
@@ -264,13 +415,14 @@ export function LockFlow({ side }: { side: Side }) {
   ];
 
   const lock = async () => {
-    if (!wallet || !s || !cost || !index) return;
+    if (!wallet || !s || !cost || !index || !size) return;
     setBusy(true);
     setError(null);
     try {
       // Pay at most the quote; accept 1% fewer claims if the price moved (spec 8.3 min out).
-      const sig = await trade(connection, wallet, s, true, sideId, cost, (claimsMicro * 99n) / 100n);
-      setDone({ sig, claims, paid: micro(cost), s, hours, rate });
+      const refRate = BigInt(Math.round(rate * 1e6));
+      const { sig, lock: lockKey } = await openLock(connection, wallet, s, sideId, cost, (claimsMicro * 99n) / 100n, size.hours, refRate, autoRoll);
+      setDone({ sig, lock: lockKey, claims, paid: micro(cost), s, hours: size.hours, rate, autoRoll });
       setStep("locked");
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
@@ -289,7 +441,12 @@ export function LockFlow({ side }: { side: Side }) {
         <div className="flex flex-col gap-6">
           <section className="flex flex-col gap-4 rounded-[36px] bg-surface p-6 md:p-8">
             <div className="flex items-center justify-between gap-4">
-              <h2 className="text-lg font-extrabold">Your {bill ? "bill" : "earnings"}, last 30 days</h2>
+              <h2 className="text-lg font-extrabold">
+                Your {bill ? "bill" : "earnings"}, last {Math.round(days)} days
+                <span className="ml-2 text-[13px] font-semibold text-ink-2">
+                  {entered.from === "typed" ? "typed in" : `read from ${entered.from === "vast" ? "Vast.ai" : "RunPod"}`}
+                </span>
+              </h2>
               <button onClick={() => setStep("connect")} className="text-sm font-semibold text-ink-2 hover:text-ink">
                 Change
               </button>
@@ -359,21 +516,22 @@ export function LockFlow({ side }: { side: Side }) {
             )}
           </section>
 
-          {s && (
+          {s && size && (
             <section className="flex flex-col gap-3 rounded-[36px] bg-surface p-6 md:p-8">
-              <h2 className="text-lg font-extrabold">GPU hours until the series ends</h2>
-              <label className="flex items-center gap-4 rounded-[18px] bg-surface-2 p-4">
-                <input
-                  inputMode="decimal"
-                  value={hoursText}
-                  onChange={(e) => setHoursText(e.target.value)}
-                  aria-label="GPU hours until the series ends"
-                  className="w-full min-w-0 bg-transparent font-mono text-2xl outline-none"
-                />
-                <span className="shrink-0 text-sm text-ink-2">hours, from your last 30 days</span>
-              </label>
+              <h2 className="text-lg font-extrabold">GPU hours this lock covers</h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-1 rounded-[18px] bg-surface-2 p-4">
+                  <span className="text-[13px] text-ink-2">Until this series ends</span>
+                  <span className="font-mono text-xl">{hoursLeft.toFixed(1)} h</span>
+                </div>
+                <div className="flex flex-col gap-1 rounded-[18px] bg-surface-2 p-4">
+                  <span className="text-[13px] text-ink-2">Per full period, stored in the lock</span>
+                  <span className="font-mono text-xl">{size.hours} h</span>
+                </div>
+              </div>
               <p className="text-[13px] text-ink-2">
-                About {(entered.hours / 30).toFixed(1)} hours a day. Change it if the next days will be different.
+                About {(entered.hours / days).toFixed(1)} hours a day, the pace of your {bill ? "bill" : "earnings"}. To cover a
+                different pace, change the numbers.
               </p>
             </section>
           )}
@@ -429,10 +587,13 @@ export function LockFlow({ side }: { side: Side }) {
                   </label>
                 ))}
               </fieldset>
-              <p className="rounded-[14px] bg-[#fdf3d6] px-4 py-3 text-[13px] text-ink-2">
-                The lock account (claims held for you, close early, roll into the next series) is not live on devnet yet. This buys
-                the same {sideName} claims into your wallet. You redeem them yourself after settlement.
-              </p>
+              <label className="flex gap-2.5 rounded-[14px] bg-surface-2 px-4 py-3 text-[13px] leading-snug">
+                <input type="checkbox" checked={autoRoll} onChange={(e) => setAutoRoll(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-ink" />
+                <span>
+                  <span className="font-bold">Roll into the next series.</span> After settlement, the payout buys the same hours in the
+                  next {KIND_NAMES[s.kind].toLowerCase()} series, so you do not have to lock again. You can turn it off in Positions.
+                </span>
+              </label>
               {!wallet ? (
                 <button onClick={() => setVisible(true)} className="h-12 rounded-full bg-ink font-semibold text-white">
                   Connect wallet
