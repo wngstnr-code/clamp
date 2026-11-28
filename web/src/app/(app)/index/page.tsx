@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { Bars } from "@/components/bars";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { BigPrice, changeText, Notice, ProviderMark } from "@/components/index-parts";
+import { StepSpark } from "@/components/step-spark";
 import {
-  bucket,
   change,
   CLASSES,
   type ClassInfo,
@@ -69,10 +68,11 @@ function ClassCard({
       </p>
       {updates && updates.length > 0 ? (
         <div className="flex flex-col gap-3">
-          <Bars
-            values={bucket(updates, now - DAY, now, 24)}
-            height="h-24"
-            label={`${info.name} index, one bar per hour over the last 24 hours`}
+          <StepSpark
+            points={updates}
+            from={now - DAY}
+            to={now}
+            label={`${info.name} index over the last 24 hours, one step per accepted update`}
           />
           <div className="flex justify-between text-[13px] text-muted">
             <span>24h ago</span>
