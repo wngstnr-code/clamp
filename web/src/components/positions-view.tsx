@@ -24,6 +24,7 @@ import { amount2, micro, p4, poolPrices, ppm, seriesName } from "@/lib/market";
 import { closeLock, redeemAll, setAutoRoll, withdrawLockClaims } from "@/lib/market-tx";
 import { Button } from "./button";
 import { Icon } from "./icon";
+import { Switch } from "./switch";
 
 type Holding = { s: SeriesView; side: 0 | 1; amount: bigint; each: number | null };
 type LockRow = { l: LockView; s: SeriesView; value: LockValueNow | null };
@@ -255,16 +256,12 @@ export function PositionsView() {
                     <span className="text-[13px] text-ink-2">{v?.how === "redeem" ? "Redeem pays" : "Close pays now"}</span>
                     <span className="font-mono text-xl">{value}</span>
                   </div>
-                  <label className="flex items-center gap-2.5 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={r.l.autoRoll}
-                      disabled={busy !== null}
-                      onChange={(e) => act(`roll-${id}`, `Auto-roll turned ${e.target.checked ? "on" : "off"}`, "Auto-roll change failed", () => setAutoRoll(connection, wallet, r.l, e.target.checked))}
-                      className="size-4 accent-ink"
-                    />
-                    {busy === `roll-${id}` ? "Waiting for your wallet..." : "Roll into the next series after settlement"}
-                  </label>
+                  <Switch
+                    on={r.l.autoRoll}
+                    disabled={busy !== null}
+                    onChange={(on) => act(`roll-${id}`, `Auto-roll turned ${on ? "on" : "off"}`, "Auto-roll change failed", () => setAutoRoll(connection, wallet, r.l, on))}
+                    label={busy === `roll-${id}` ? "Waiting for your wallet..." : "Roll into the next series"}
+                  />
                   <div className="flex flex-wrap gap-3">
                     <button
                       onClick={() => close(r)}
