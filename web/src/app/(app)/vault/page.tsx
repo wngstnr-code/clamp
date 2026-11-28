@@ -118,14 +118,14 @@ export default async function VaultPage() {
             {rows.map((r, i) => (
               <div key={r.name + i} className="flex items-center gap-4 border-b border-line py-3 last:border-0">
                 <span className={`size-3 shrink-0 rounded-[3px] ${COLORS[Math.min(i, COLORS.length - 1)]}`} />
-                <div className="flex flex-1 flex-col gap-0.5">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-[17px] font-bold">{r.name}</span>
-                  <span className="text-[13px] text-ink-2">{r.note}</span>
+                  <span className="hidden text-[13px] text-ink-2 sm:block">{r.note}</span>
                 </div>
-                <span className="w-20 text-right font-mono text-[15px] text-ink-2">
+                <span className="w-14 shrink-0 text-right font-mono text-[15px] text-ink-2 sm:w-20">
                   {r.value === null || total === 0n ? "" : `${((Number(r.value) / Number(total)) * 100).toFixed(1)}%`}
                 </span>
-                <span className="w-32 text-right font-mono text-[17px]">{r.value === null ? "pending" : amount2(micro(r.value))}</span>
+                <span className="w-24 shrink-0 text-right font-mono text-[17px] sm:w-32">{r.value === null ? "pending" : amount2(micro(r.value))}</span>
               </div>
             ))}
           </div>
