@@ -115,7 +115,7 @@ export default async function ProofPage({ params }: Props) {
               )}
               {cls && (
                 <Link
-                  href={`/index/${cls.slug}?range=7d`}
+                  href={`/prices/${cls.slug}?range=7d`}
                   className="flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-semibold hover:bg-line"
                 >
                   <Icon name="file-text" className="size-3.5" />

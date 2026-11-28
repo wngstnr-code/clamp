@@ -5,7 +5,7 @@ const PROGRAM = "wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC";
 const PRODUCT = [
   ["Bill Lock", "/lock/bill"],
   ["Revenue Lock", "/lock/revenue"],
-  ["Index", "/index"],
+  ["Index", "/prices"],
   ["Vault", "/vault"],
 ] as const;
 

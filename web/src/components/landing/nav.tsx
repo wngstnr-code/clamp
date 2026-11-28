@@ -2,7 +2,7 @@ import Link from "next/link";
 
 const LINKS = [
   ["How it works", "#how-it-works"],
-  ["Index", "/index"],
+  ["Index", "/prices"],
   ["Locks", "/lock/bill"],
   ["Vault", "/vault"],
 ] as const;
@@ -23,7 +23,7 @@ export function LandingNav() {
         ))}
       </div>
       <Link
-        href="/index"
+        href="/prices"
         className="flex h-[42px] shrink-0 items-center rounded-full bg-ink px-5 text-[15px] font-medium whitespace-nowrap text-white hover:opacity-90"
       >
         Open app

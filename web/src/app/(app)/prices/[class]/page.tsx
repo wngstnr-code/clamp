@@ -87,7 +87,7 @@ export default async function ClassIndexPage({ params, searchParams }: Props) {
     <>
       <header className="flex flex-wrap items-end justify-between gap-6 px-2 pt-10 pb-8">
         <div className="flex flex-col gap-2.5">
-          <Link href="/index" className="flex w-fit items-center gap-2 text-[15px] font-semibold text-ink-2 hover:text-ink">
+          <Link href="/prices" className="flex w-fit items-center gap-2 text-[15px] font-semibold text-ink-2 hover:text-ink">
             <Icon name="arrow-left" className="size-4" />
             All classes
           </Link>
@@ -145,7 +145,7 @@ export default async function ClassIndexPage({ params, searchParams }: Props) {
                 {(Object.keys(RANGES) as RangeKey[]).map((k) => (
                   <Link
                     key={k}
-                    href={k === "24h" ? `/index/${info.slug}` : `/index/${info.slug}?range=${k}`}
+                    href={k === "24h" ? `/prices/${info.slug}` : `/prices/${info.slug}?range=${k}`}
                     scroll={false}
                     aria-current={k === rangeKey ? "page" : undefined}
                     className={`rounded-full px-4 py-2 text-sm font-semibold ${k === rangeKey ? "bg-ink text-white" : "text-ink-2 hover:text-ink"}`}
@@ -285,7 +285,7 @@ export default async function ClassIndexPage({ params, searchParams }: Props) {
         {rows === 10 && (recent?.length ?? 0) === 10 && (
           <div>
             <Button
-              href={`/index/${info.slug}?${rangeKey === "7d" ? "range=7d&" : ""}rows=50`}
+              href={`/prices/${info.slug}?${rangeKey === "7d" ? "range=7d&" : ""}rows=50`}
               variant="secondary"
               icon="arrow-down-to-line"
             >

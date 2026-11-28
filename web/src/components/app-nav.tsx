@@ -10,7 +10,7 @@ import { Icon } from "./icon";
 import { WalletButton } from "./wallet-button";
 
 const LINKS = [
-  ["Index", "/index"],
+  ["Index", "/prices"],
   ["Market", "/market"],
   ["Lock", "/lock/bill"],
   ["Vault", "/vault"],

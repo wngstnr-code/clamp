@@ -312,7 +312,7 @@ Data: on-chain reads and transactions through the SDK and an RPC endpoint. Histo
 | Page | Content |
 |---|---|
 | Landing `/` | What Clamp is, the live index number, how it works, links into the app |
-| Index `/index` and `/index/[class]` | Live index, chart of history, per-source values and status at the last update, link to each update transaction |
+| Index `/prices` and `/prices/[class]` (not `/index`: that name collides with the home page in a Next.js build) | Live index, chart of history, per-source values and status at the last update, link to each update transaction |
 | Bill Lock `/lock/bill` | Connect a rental account (key or invoice file), bill summary by class, user rate next to the index, proposed hours and claims, the four warnings of spec 10.3, lock in one click |
 | Revenue Lock `/lock/revenue` | Same flow with earnings (Vast.ai host earnings, later Nosana job history), buys DOWN |
 | Market `/market` and `/market/[series]` | Series list, band, time left, pool price, fair value, mint, merge, buy, sell, redeem |
