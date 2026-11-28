@@ -111,22 +111,6 @@ export async function readReporters(classId: number): Promise<{ registered: numb
   }
 }
 
-/**
- * Averages the updates into `n` equal time buckets between `from` and `to`. A bucket with no update
- * stays null and is drawn as a gap: missing data is shown as missing.
- */
-export function bucket(updates: Update[], from: number, to: number, n: number): (number | null)[] {
-  const sums = Array.from({ length: n }, () => ({ sum: 0, count: 0 }));
-  const step = (to - from) / n;
-  for (const u of updates) {
-    if (u.ts < from || u.ts > to) continue;
-    const b = sums[Math.min(n - 1, Math.floor((u.ts - from) / step))]!;
-    b.sum += u.price;
-    b.count += 1;
-  }
-  return sums.map((b) => (b.count ? b.sum / b.count : null));
-}
-
 /** Change from the oldest update in the window to `now`, in percent. Null without data. */
 export function change(updates: Update[], now: number | undefined): number | null {
   const oldest = updates.at(-1);
