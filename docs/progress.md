@@ -33,11 +33,12 @@ Updated 2026-11-27 late. Code of M3 to M6 is done, deployed and pushed; M0 to M2
 
 ### AG (web app)
 
-Updated 2026-11-28 23:40 WIB. Issue #3 done, plus Nosana earnings and bill files (session log). Next, in order:
+Updated 2026-11-29 00:04 WIB. Issue #3 done, lock pages follow pen.dev, own wallet modal (session log). Next, in order:
 
-1. Deploy `web/` on Vercel (root `web`, the four `NEXT_PUBLIC_` values), then record the live link here and in `build-and-deploy.md`.
-2. AG opens one real lock from their own browser wallet, checks it in Positions, then closes it or moves the claims out. Only simulated on devnet so far.
+1. ~~Deploy `web/` on Vercel~~ done by Wangsit: https://clampgpu.vercel.app (project `clamp-web`, root `web`, deploys from `main`). It has only the two Supabase env vars, so the RPC is the public devnet one (rate limited) and the backend URL uses the code's default. Add `NEXT_PUBLIC_SOLANA_RPC_URL` there if pages hit 429 errors.
+2. AG opens one real lock from their own browser wallet, checks it in Positions, then closes it or moves the claims out. Only simulated on devnet so far. Connect through the new wallet modal once: it is not tried in a browser yet.
 3. Visual check of the live site, phone width included; screenshots; demo video.
+4. Bring the product changes into pen.dev (bill file JSON, typed fallback, Nosana first, selectable connect cards, progress bar).
 
 1. ~~Scaffold `web/` and connect a devnet wallet~~ (done 2026-11-19, committed 2026-11-20): Next.js 16, Tailwind 4, wallet adapter with Wallet Standard, header with a devnet badge, home page with the wallet's live SOL and tUSDC balances. Build and typecheck pass. Packages in D-060 (proposed, waiting for AG). Not tested yet with a real wallet extension: AG checks connect in their own browser. AG has no root `.env` yet: ask Wangsit for the public values (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, RPC) before the index page.
 2. Next: the index page (M1 AG), see below. Pre-built M3+ work waits for the hackathon window before it is committed (Wangsit's rule, 2026-11-19);.
@@ -267,6 +268,13 @@ Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it
 
 ## Session log
 
+### 2026-11-29 00:04 WIB, input labels, one-screen connect step, wallet modal (AG)
+
+- Inputs: every field has its label above the grey box (lock pages, Market trade panel, Vault). The two connect cards are selectable (radio mark, the other card dimmed) and share one height. The app nav hides on scroll down and comes back on scroll up.
+- The connect step is tighter (header, progress, card padding, dropzone 200 px) so the title and both cards fit a 1440x900 screen. Every clickable control shows the pointer cursor (Tailwind 4 gives buttons the arrow).
+- Wallet modal: designed in pen.dev (1 · Foundations, Design System v1, section "Wallet modal", three states) and built as `web/src/components/wallet-modal.tsx`. It fills the adapter's `WalletModalContext`, so the nav button and every "Connect wallet" button open it. It lists only the wallets found in the browser, with the logo each wallet provides; install links (Phantom, Solflare, Backpack, letter marks) show only when there is none.
+- Checked: `tsc`, check-dashes. Not tried in a browser (AG's call for this stretch).
+
 ### 2026-11-28 23:47 WIB, M6 done-when met: a lock rolled on its own (Wangsit)
 
 - RTX 4090 daily seq 9 expired at 23:45:31 WIB and settled by the crank at avg $0.3518, UP 0.449758. Seq 10 (`9aa33agCoPgUDLqJWh4qr7vShN2byfkudzPSDnW7pSUr`, band $0.2841 to $0.4261) was created and seeded in the same tick.
@@ -277,6 +285,7 @@ Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it
 
 - Vercel project `clamp-web` created through the Vercel API (Next.js, root directory `web`, connected to the GitHub repo), the two public Supabase env vars added, the first production deploy built from GitHub `main`. Alias https://clampgpu.vercel.app. All pages answer 200 (`/proof` needs a series address).
 - GitHub About: description, website https://clampgpu.vercel.app (was the backend URL) and topics.
+
 
 ### 2026-11-28 23:40 WIB, lock pages follow the pen.dev design (AG)
 
