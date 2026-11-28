@@ -2,8 +2,11 @@ import {
   BN,
   clampProgram,
   configPda,
+  escrowPda,
   idlePda,
   indexPda,
+  lockPda,
+  type LockView,
   sharesMintPda,
   type SeriesView,
   seriesAccounts,
@@ -103,6 +106,102 @@ export async function trade(
     } as never)
     .preInstructions([createAssociatedTokenAccountIdempotentInstruction(wallet.publicKey, userClaims, wallet.publicKey, claimMint)])
     .rpc();
+}
+
+/** Accounts shared by `open_lock` and `close_lock` (as `lock-open` in `backend/src/series-cli.ts`). */
+async function lockAccounts(p: ReturnType<typeof program>, s: SeriesView, owner: AnchorWallet["publicKey"], side: number) {
+  const acc = seriesAccounts(s.address);
+  const lock = lockPda(owner, s.address, side);
+  const cfg = await p.account.config.fetch(configPda());
+  return {
+    lock,
+    accounts: {
+      owner,
+      config: configPda(),
+      vault: vaultPda(),
+      idle: idlePda(),
+      treasury: cfg.treasury,
+      tokens: {
+        series: s.address,
+        indexState: indexPda(s.classId),
+        upMint: acc.upMint,
+        downMint: acc.downMint,
+        upVault: acc.upVault,
+        downVault: acc.downVault,
+        collateral: acc.collateral,
+        collateralMint: TUSDC_MINT,
+      },
+      lock,
+      escrow: escrowPda(lock),
+      ownerCollateral: getAssociatedTokenAddressSync(TUSDC_MINT, owner),
+      tokenProgram: TOKEN_PROGRAM_ID,
+    },
+  };
+}
+
+/**
+ * Bill Lock (UP) or Revenue Lock (DOWN), spec 10: buys claims with `usdcIn` into the lock's escrow.
+ * `hours` is the GPU-hours of a full period (D-063), `refRate` the user's rate in micro-USD per GPU-hour.
+ */
+export async function openLock(
+  connection: Connection,
+  wallet: AnchorWallet,
+  s: SeriesView,
+  side: number,
+  usdcIn: bigint,
+  minClaims: bigint,
+  hours: number,
+  refRate: bigint,
+  autoRoll: boolean,
+) {
+  const p = program(connection, wallet);
+  const acc = seriesAccounts(s.address);
+  const { lock, accounts } = await lockAccounts(p, s, wallet.publicKey, side);
+  const sig = await p.methods
+    .openLock(side, bn(usdcIn), bn(minClaims), hours, bn(refRate), autoRoll)
+    .accountsPartial({
+      ...accounts,
+      claimMint: side === SIDE_UP ? acc.upMint : acc.downMint,
+      systemProgram: SystemProgram.programId,
+    } as never)
+    .rpc();
+  return { sig, lock };
+}
+
+/** Sells the escrow before close, redeems it after settlement (spec 10.4). `minOut` guards a sale against a moved price. */
+export async function closeLock(connection: Connection, wallet: AnchorWallet, s: SeriesView, l: LockView, minOut: bigint) {
+  const p = program(connection, wallet);
+  const { accounts } = await lockAccounts(p, s, wallet.publicKey, l.side);
+  // a rolled lock's rent goes back to whoever paid it (the crank)
+  return p.methods
+    .closeLock(bn(minOut))
+    .accountsPartial({ ...accounts, rentPayer: l.rentPayer } as never)
+    .rpc();
+}
+
+/** Moves the escrowed claims to the wallet and closes the lock. Allowed at any time. */
+export async function withdrawLockClaims(connection: Connection, wallet: AnchorWallet, s: SeriesView, l: LockView) {
+  const p = program(connection, wallet);
+  const mint = l.side === SIDE_UP ? s.upMint : s.downMint;
+  return p.methods
+    .withdrawLockClaims()
+    .accountsPartial({
+      owner: wallet.publicKey,
+      lock: l.address,
+      escrow: l.escrow,
+      claimMint: mint,
+      ownerClaims: getAssociatedTokenAddressSync(mint, wallet.publicKey),
+      rentPayer: l.rentPayer,
+      tokenProgram: TOKEN_PROGRAM_ID,
+      associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+      systemProgram: SystemProgram.programId,
+    } as never)
+    .rpc();
+}
+
+/** Turns auto-roll of a lock on or off (spec 10, D-063). */
+export async function setAutoRoll(connection: Connection, wallet: AnchorWallet, l: LockView, on: boolean) {
+  return program(connection, wallet).methods.setAutoRoll(on).accountsPartial({ owner: wallet.publicKey, lock: l.address }).rpc();
 }
 
 /** Redeems every claim the wallet holds in a settled series, both sides in one transaction. */
