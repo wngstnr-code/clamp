@@ -46,7 +46,7 @@ export default async function ProofPage({ params }: Props) {
 
   return (
     <>
-      <header className="flex max-w-[860px] flex-col gap-3 px-2 pt-10 pb-8">
+      <header className="flex max-w-[900px] flex-col gap-3 px-2 pt-6 pb-6">
         <Link
           href={`/market/${address}`}
           className="flex w-fit items-center gap-2 text-[15px] font-semibold text-ink-2 hover:text-ink"
@@ -54,8 +54,8 @@ export default async function ProofPage({ params }: Props) {
           <Icon name="arrow-left" className="size-4" />
           {s ? seriesName(s) : "Series"}
         </Link>
-        <h1 className="text-[40px] leading-[1.05] font-extrabold tracking-[-1.5px] md:text-[60px]">Check this settlement yourself</h1>
-        <p className="text-[17px] leading-normal text-ink-2">
+        <h1 className="text-[40px] leading-[1.05] font-extrabold tracking-[-1.5px] md:text-[56px]">Check this settlement yourself</h1>
+        <p className="text-base leading-normal text-ink-2">
           Your browser reads every index update of the period from Solana and does the math again. Nobody has to be trusted.
         </p>
       </header>
@@ -80,11 +80,10 @@ export default async function ProofPage({ params }: Props) {
           </div>
         </section>
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_440px]">
-          <div className="flex flex-col">
-            <ProofCheck address={address} />
-          </div>
-          <section className="flex flex-col gap-3 rounded-[36px] bg-surface p-6 md:p-7">
+        <ProofCheck
+          address={address}
+          aside={
+          <section className="flex flex-col gap-3.5 rounded-[36px] bg-surface p-6 md:p-8">
             <h2 className="text-[22px] font-extrabold">The series</h2>
             {(
               [
@@ -97,7 +96,7 @@ export default async function ProofPage({ params }: Props) {
                 ["Address", `${address.slice(0, 6)}...${address.slice(-4)}`],
               ] as const
             ).map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-4 text-sm">
+              <div key={k} className="flex justify-between gap-4 text-[15px]">
                 <span className="text-ink-2">{k}</span>
                 <span className="font-mono">{v}</span>
               </div>
@@ -108,7 +107,7 @@ export default async function ProofPage({ params }: Props) {
                   href={explorerTx(sig)}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-semibold hover:bg-line"
+                  className="flex items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-2.5 text-sm font-semibold text-ink-2 hover:bg-line hover:text-ink"
                 >
                   <Icon name="external-link" className="size-3.5" />
                   Settle transaction
@@ -117,7 +116,7 @@ export default async function ProofPage({ params }: Props) {
               {cls && (
                 <Link
                   href={`/prices/${cls.slug}?range=7d`}
-                  className="flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-semibold hover:bg-line"
+                  className="flex items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-2.5 text-sm font-semibold text-ink-2 hover:bg-line hover:text-ink"
                 >
                   <Icon name="file-text" className="size-3.5" />
                   Every update
@@ -125,7 +124,8 @@ export default async function ProofPage({ params }: Props) {
               )}
             </div>
           </section>
-        </div>
+          }
+        />
       )}
     </>
   );
