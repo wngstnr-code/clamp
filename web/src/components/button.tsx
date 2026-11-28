@@ -10,6 +10,11 @@ const VARIANTS = {
     pill: "bg-surface text-ink ring-1 ring-line hover:bg-ink hover:text-white hover:ring-ink",
     circle: "bg-ink text-white group-hover:bg-white group-hover:text-ink",
   },
+  // The white pill that stays white on hover, with a darker ring (the demo button in the landing hero).
+  "secondary-white": {
+    pill: "bg-surface text-ink ring-1 ring-line hover:ring-2 hover:ring-ink",
+    circle: "bg-ink text-white",
+  },
   // The white pill that turns blue on hover (the class cards on /index).
   "secondary-brand": {
     pill: "bg-surface text-ink ring-1 ring-line hover:bg-brand hover:text-white hover:ring-brand",
