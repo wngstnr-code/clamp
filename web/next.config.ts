@@ -8,6 +8,14 @@ loadEnvConfig(path.resolve(process.cwd(), ".."), process.env.NODE_ENV !== "produ
 
 const nextConfig: NextConfig = {
   turbopack: { resolveAlias: { fs: { browser: "./src/lib/empty.ts" } } },
+  // The index pages moved from /index to /prices (a route named index collides with the home page in a build).
+  // Old links keep working.
+  async redirects() {
+    return [
+      { source: "/index", destination: "/prices", permanent: true },
+      { source: "/index/:class", destination: "/prices/:class", permanent: true },
+    ];
+  },
 };
 
 export default nextConfig;
