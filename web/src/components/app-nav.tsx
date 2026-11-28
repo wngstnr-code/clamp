@@ -44,7 +44,7 @@ function Balance() {
 
   if (tusdc === null) return null;
   return (
-    <span className="hidden h-10 items-center rounded-full bg-surface-2 px-4 font-mono text-sm sm:flex">
+    <span className="hidden h-10 items-center rounded-full bg-surface-2 px-4 font-mono text-sm xl:flex">
       {tusdc.toLocaleString("en-US", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
@@ -66,7 +66,7 @@ export function AppNav() {
         key={label}
         href={href}
         aria-current={active ? "page" : undefined}
-        className={`shrink-0 rounded-full px-4 py-2 ${active ? "bg-surface-2 text-ink" : "hover:text-ink"}`}
+        className={`shrink-0 rounded-full px-3 py-2 xl:px-4 ${active ? "bg-surface-2 text-ink" : "hover:text-ink"}`}
       >
         {label}
       </Link>
@@ -82,7 +82,7 @@ export function AppNav() {
           <img src="/logo.svg" alt="" className="size-[26px]" />
           Clamp
         </Link>
-        <div className="absolute left-1/2 hidden -translate-x-1/2 gap-1 text-[15px] font-medium text-ink-2 lg:flex">
+        <div className="hidden min-w-0 flex-1 justify-center gap-1 text-[15px] font-medium text-ink-2 lg:flex">
           {links}
         </div>
         <div className="flex items-center gap-2">
