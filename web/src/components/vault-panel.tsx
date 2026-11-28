@@ -12,6 +12,11 @@ import { parseAmount, vaultMove } from "@/lib/market-tx";
 import { Icon } from "./icon";
 
 const six = (v: number) => v.toFixed(6);
+/**
+ * Rounded down to `d` decimals, like the program (shares and payouts are floored), so a preview never shows
+ * more than the user gets. The tiny nudge undoes float noise such as 0.29 * 100 = 28.999999999999996.
+ */
+const down = (v: number, d: number) => Math.floor(v * 10 ** d + 1e-6) / 10 ** d;
 
 /** The Warning of the design system (8 · Vault): yellow card, icon, bold title, plain line. */
 function Warning({ title, children }: { title: string; children: React.ReactNode }) {
@@ -159,7 +164,7 @@ export function VaultPanel() {
         </label>
         <div className="flex flex-col gap-2 text-sm">
           {[
-            [deposit ? "You get" : "You receive", waiting ? "waiting for settlement" : outValue === null ? "n/a" : deposit ? `${outValue.toFixed(4)} shares` : `${amount2(outValue)} tUSDC`],
+            [deposit ? "You get" : "You receive", waiting ? "waiting for settlement" : outValue === null ? "n/a" : deposit ? `${down(outValue, 4).toFixed(4)} shares` : `${amount2(down(outValue, 2))} tUSDC`],
             ["Share price", price === null ? "n/a" : six(price)],
             deposit ? ["Fee", "none"] : ["Free in the vault now", `${amount2(micro(vault.idle))} tUSDC`],
           ].map(([k, v]) => (
@@ -191,7 +196,7 @@ export function VaultPanel() {
                     ? "Not enough free right now"
                     : deposit
                       ? `Deposit ${amount ? amount2(micro(amount)) : ""} tUSDC`
-                      : `Withdraw ${outValue === null ? "" : amount2(outValue)} tUSDC`}
+                      : `Withdraw ${outValue === null ? "" : amount2(down(outValue, 2))} tUSDC`}
           </button>
         )}
         {error && <p className="rounded-[14px] bg-[#fbe7e3] px-4 py-3 text-sm text-down">{error}</p>}
