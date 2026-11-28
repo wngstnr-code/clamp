@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Revenue Lock · Clamp" };
 export default function Page() {
   return (
     <>
-      <header className="flex flex-col gap-4 px-2 pt-10 pb-4">
+      <header className="flex flex-col gap-3 px-2 pt-6 pb-2">
         <nav aria-label="Lock type" className="flex w-fit gap-1 rounded-full bg-surface p-1 text-sm font-semibold">
           <Link href="/lock/bill" aria-current={undefined} className="rounded-full px-4 py-2 text-ink-2 hover:text-ink">
             Bill Lock
@@ -16,8 +16,8 @@ export default function Page() {
             Revenue Lock
           </Link>
         </nav>
-        <h1 className="text-[44px] leading-[1.05] font-extrabold tracking-[-1.5px] md:text-[64px]">Lock your GPU revenue</h1>
-        <p className="max-w-[640px] text-[17px] leading-normal text-ink-2">Show Clamp what your GPUs earned last month. It takes your hours and your rate, then suggests a lock. Nothing is signed yet.</p>
+        <h1 className="text-[44px] leading-[1.05] font-extrabold tracking-[-1.5px] md:text-[56px]">Lock your GPU revenue</h1>
+        <p className="max-w-[760px] text-base leading-normal text-ink-2">Show Clamp what your GPUs earned last month. It takes your hours and your rate, then suggests a lock. Nothing is signed yet.</p>
       </header>
       <LockFlow side="revenue" />
     </>

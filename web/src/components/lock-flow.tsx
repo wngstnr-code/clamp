@@ -490,7 +490,7 @@ export function LockFlow({ side }: { side: Side }) {
             value={form.hours}
             onChange={(e) => setForm((f) => ({ ...f, hours: e.target.value }))}
             placeholder="for example 720"
-            className="rounded-[18px] bg-surface-2 px-5 py-4 font-mono text-2xl outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-ink"
+            className="rounded-[18px] bg-surface-2 px-5 py-3 font-mono text-2xl outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-ink"
           />
         </label>
         <label className="flex flex-col gap-2.5">
@@ -501,7 +501,7 @@ export function LockFlow({ side }: { side: Side }) {
             value={form.spent}
             onChange={(e) => setForm((f) => ({ ...f, spent: e.target.value }))}
             placeholder="for example 261.79"
-            className="rounded-[18px] bg-surface-2 px-5 py-4 font-mono text-2xl outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-ink"
+            className="rounded-[18px] bg-surface-2 px-5 py-3 font-mono text-2xl outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-ink"
           />
         </label>
         <button className="flex h-12 w-fit items-center gap-3 rounded-full bg-brand py-1.5 pr-1.5 pl-[22px] font-medium text-white hover:bg-brand-deep">
@@ -517,15 +517,15 @@ export function LockFlow({ side }: { side: Side }) {
     const pickable = (which: "connect" | "other") => ({
       onPointerDown: () => setPath(which),
       onFocus: () => setPath(which),
-      className: `flex flex-col gap-5 rounded-[36px] bg-surface p-6 transition-opacity md:p-9 ${path === which ? "ring-2 ring-ink" : "opacity-70 hover:opacity-100"}`,
+      className: `flex flex-col gap-4 rounded-[36px] bg-surface p-6 transition-opacity md:p-7 ${path === which ? "ring-2 ring-ink" : "opacity-70 hover:opacity-100"}`,
     });
 
     return (
       <>
-        <div className="mt-8 max-w-[560px]">
+        <div className="mt-5 max-w-[560px]">
           <Steps step="connect" />
         </div>
-        <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_520px]">
+        <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_520px]">
           <form onSubmit={bill ? readKey : readNosana} {...pickable("connect")}>
             <CardTitle on={path === "connect"} onPick={() => setPath("connect")}>
               Connect a provider
@@ -545,7 +545,7 @@ export function LockFlow({ side }: { side: Side }) {
                     disabled={t.soon}
                     onClick={() => bill && setProvider(t.id as Provider)}
                     aria-pressed={on}
-                    className={`flex items-center gap-3 rounded-[20px] p-4 text-left disabled:cursor-not-allowed ${on ? "bg-surface ring-2 ring-ink" : "bg-surface-2"}`}
+                    className={`flex items-center gap-3 rounded-[20px] px-4 py-3 text-left disabled:cursor-not-allowed ${on ? "bg-surface ring-2 ring-ink" : "bg-surface-2"}`}
                   >
                     <span
                       aria-hidden
@@ -570,7 +570,7 @@ export function LockFlow({ side }: { side: Side }) {
               <label htmlFor="provider-field" className="text-[15px] font-medium">
                 {bill ? `${providerName} API key, read-only` : "Nosana node address"}
               </label>
-              <div className="flex items-center gap-3 rounded-[18px] bg-surface-2 px-5 py-4 focus-within:ring-2 focus-within:ring-ink">
+              <div className="flex items-center gap-3 rounded-[18px] bg-surface-2 px-5 py-3 focus-within:ring-2 focus-within:ring-ink">
                 <input
                   id="provider-field"
                   type={bill && !showKey ? "password" : "text"}
@@ -592,7 +592,7 @@ export function LockFlow({ side }: { side: Side }) {
                 )}
               </div>
             </div>
-            <p className="flex gap-3 rounded-[18px] bg-brand-soft px-4 py-3.5 text-sm">
+            <p className="flex gap-3 rounded-[18px] bg-brand-soft px-4 py-3 text-sm">
               <Icon name="shield-check" className="mt-0.5 size-[18px] shrink-0 text-brand" />
               {bill
                 ? `Your key passes through our server in memory to reach ${providerName} and is never stored or logged. Prefer not to share it? Use a bill file instead.`
@@ -626,7 +626,7 @@ export function LockFlow({ side }: { side: Side }) {
                 }}
                 onDragLeave={() => setDragging(false)}
                 onDrop={dropFile}
-                className={`flex h-[260px] cursor-pointer flex-col items-center justify-center gap-3 rounded-[28px] border-2 border-dashed bg-surface-2 p-10 text-center ${dragging ? "border-ink" : "border-[#c9cdd6] hover:border-ink-2"}`}
+                className={`flex h-[200px] cursor-pointer flex-col items-center justify-center gap-3 rounded-[28px] border-2 border-dashed bg-surface-2 p-10 text-center ${dragging ? "border-ink" : "border-[#c9cdd6] hover:border-ink-2"}`}
               >
                 <span className="grid size-14 place-items-center rounded-full bg-surface">
                   <Icon name="upload" className="size-6" />
@@ -730,7 +730,7 @@ export function LockFlow({ side }: { side: Side }) {
 
   return (
     <>
-      <div className="mt-8 max-w-[560px]">
+      <div className="mt-5 max-w-[560px]">
         <Steps step="review" />
       </div>
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_500px]">
