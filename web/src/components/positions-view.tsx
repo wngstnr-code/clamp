@@ -1,19 +1,35 @@
 "use client";
 
-import { getIndex, getVault, type IndexView, listSeries, type SeriesView, sharesMintPda, type VaultView } from "@clamp/sdk";
+import {
+  getIndex,
+  getLocks,
+  getVault,
+  type IndexView,
+  listSeries,
+  lockValueNow,
+  type LockValueNow,
+  type LockView,
+  type SeriesView,
+  sharesMintPda,
+  type VaultView,
+} from "@clamp/sdk";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { when } from "@/lib/index-data";
 import { amount2, micro, p4, poolPrices, ppm, seriesName } from "@/lib/market";
-import { redeemAll } from "@/lib/market-tx";
+import { closeLock, redeemAll, setAutoRoll, withdrawLockClaims } from "@/lib/market-tx";
 import { Button } from "./button";
 import { Icon } from "./icon";
 
 type Holding = { s: SeriesView; side: 0 | 1; amount: bigint; each: number | null };
-type Data = { holdings: Holding[]; vault: VaultView | null; shares: bigint; indexTs: number };
+type LockRow = { l: LockView; s: SeriesView; value: LockValueNow | null };
+type Data = { holdings: Holding[]; locks: LockRow[]; vault: VaultView | null; shares: bigint; indexTs: number };
+
+const lockWorth = (v: LockValueNow | null) => (v && "usdc" in v ? micro(v.usdc) : 0);
 
 function Section({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
@@ -27,23 +43,24 @@ function Section({ title, note, children }: { title: string; note: string; child
   );
 }
 
-/** Everything the connected wallet holds: claims per series, vault shares. Locks arrive with the lock program. */
+/** Everything the connected wallet holds: locks, claims per series, vault shares. */
 export function PositionsView() {
   const { connection } = useConnection();
   const wallet = useAnchorWallet();
   const { setVisible } = useWalletModal();
   const [data, setData] = useState<Data | null | "error">(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ sig?: string; error?: string } | null>(null);
+  const [msg, setMsg] = useState<{ sig?: string; done?: string; error?: string } | null>(null);
 
   const refresh = useCallback(async () => {
     if (!wallet) return setData(null);
     try {
       const now = Math.floor(Date.now() / 1000);
-      const [series, accounts, vault] = await Promise.all([
+      const [series, accounts, vault, rawLocks] = await Promise.all([
         listSeries(connection),
         connection.getParsedTokenAccountsByOwner(wallet.publicKey, { programId: TOKEN_PROGRAM_ID }),
         getVault(connection, now),
+        getLocks(connection, wallet.publicKey),
       ]);
       const balance = new Map<string, bigint>();
       for (const a of accounts.value) {
@@ -67,8 +84,17 @@ export function PositionsView() {
         }
       }
       holdings.sort((a, b) => Number(a.s.settled) - Number(b.s.settled) || a.s.closeTs - b.s.closeTs);
+      // A lock's value mirrors close_lock: sell before close, redeem after settlement (spec 10.4).
+      const byAddress = new Map(series.map((s) => [s.address.toBase58(), s]));
+      const locks: LockRow[] = [];
+      for (const l of rawLocks) {
+        const s = byAddress.get(l.series.toBase58());
+        if (!s) continue;
+        const index = indexes.get(s.classId) ?? null;
+        locks.push({ l, s, value: index ? lockValueNow(l, s, index, now) : null });
+      }
       const indexTs = Math.max(0, ...[...indexes.values()].map((i) => i?.lastTs ?? 0));
-      setData({ holdings, vault, shares: balance.get(sharesMintPda().toBase58()) ?? 0n, indexTs });
+      setData({ holdings, locks, vault, shares: balance.get(sharesMintPda().toBase58()) ?? 0n, indexTs });
     } catch {
       setData("error");
     }
@@ -96,24 +122,37 @@ export function PositionsView() {
   const now = Math.floor(Date.now() / 1000);
   const claimsWorth = data.holdings.reduce((a, h) => a + (h.each === null ? 0 : micro(h.amount) * h.each), 0);
   const shareValue = data.vault?.sharePrice != null ? micro(data.shares) * micro(data.vault.sharePrice) : null;
-  const worth = claimsWorth + (shareValue ?? 0);
-  const empty = data.holdings.length === 0 && data.shares === 0n;
+  const locksWorth = data.locks.reduce((a, r) => a + lockWorth(r.value), 0);
+  const worth = claimsWorth + locksWorth + (shareValue ?? 0);
+  const empty = data.holdings.length === 0 && data.locks.length === 0 && data.shares === 0n;
 
-  const redeem = async (h: Holding) => {
-    const key = `${h.s.address.toBase58()}-${h.side}`;
+  // One wallet action at a time: `key` marks the busy button, `done` is the success line.
+  const act = async (key: string, done: string, failed: string, send: () => Promise<string>) => {
     setBusy(key);
     setMsg(null);
     try {
-      const sig = await redeemAll(connection, wallet, h.s, h.side === 0 ? h.amount : 0n, h.side === 1 ? h.amount : 0n);
-      setMsg({ sig });
+      const sig = await send();
+      setMsg({ sig, done });
       await refresh();
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
-      setMsg({ error: /reject|denied|cancel/i.test(m) ? "You cancelled the transaction in your wallet." : `Redeem failed: ${m.slice(0, 160)}` });
+      setMsg({ error: /reject|denied|cancel/i.test(m) ? "You cancelled the transaction in your wallet." : `${failed}: ${m.slice(0, 160)}` });
     } finally {
       setBusy(null);
     }
   };
+
+  const redeem = (h: Holding) =>
+    act(`${h.s.address.toBase58()}-${h.side}`, "Redeemed", "Redeem failed", () =>
+      redeemAll(connection, wallet, h.s, h.side === 0 ? h.amount : 0n, h.side === 1 ? h.amount : 0n),
+    );
+
+  // A sale accepts 1% less if the pool moved; a redeem pays exactly the settled value.
+  const close = (r: LockRow) =>
+    act(`close-${r.l.address.toBase58()}`, "Lock closed", "Close failed", () => {
+      const usdc = r.value && "usdc" in r.value ? r.value.usdc : 0n;
+      return closeLock(connection, wallet, r.s, r.l, r.value?.how === "sell" ? (usdc * 99n) / 100n : usdc);
+    });
 
   if (empty)
     return (
@@ -140,12 +179,6 @@ export function PositionsView() {
         {data.indexTs > 0 && <span className="text-[13px] text-muted">Valued at the {when(data.indexTs, now)} index</span>}
       </div>
 
-      <Section title="Locks" note="Claims held for you inside a lock">
-        <p className="rounded-[32px] bg-surface p-6 text-sm text-ink-2 md:p-8">
-          Bill and revenue locks are not live on devnet yet. Claims you bought or minted are listed below.
-        </p>
-      </Section>
-
       {msg && (
         <div className="mt-6">
           {msg.error ? (
@@ -158,11 +191,102 @@ export function PositionsView() {
               className="flex items-center gap-2 rounded-[14px] bg-[#dff3ea] px-4 py-3 text-sm font-semibold text-up"
             >
               <Icon name="check" className="size-4" />
-              Redeemed. See the transaction
+              {msg.done}. See the transaction
             </a>
           )}
         </div>
       )}
+
+      <Section title="Locks" note="Claims held for you inside a lock">
+        {data.locks.length === 0 ? (
+          <p className="rounded-[32px] bg-surface p-6 text-sm text-ink-2 md:p-8">
+            No open locks. <Link href="/lock/bill" className="font-semibold text-ink underline">Lock your bill</Link> or{" "}
+            <Link href="/lock/revenue" className="font-semibold text-ink underline">your revenue</Link>.
+          </p>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {data.locks.map((r) => {
+              const id = r.l.address.toBase58();
+              const v = r.value;
+              const bill = r.l.side === 0;
+              const status = r.s.settled
+                ? `Settled, average $${micro(r.s.avg).toFixed(4)}`
+                : now >= r.s.closeTs
+                  ? `Closed, settles ${when(r.s.expiryTs, now)}`
+                  : `Open, closes ${when(r.s.closeTs, now)}`;
+              const value =
+                v === null
+                  ? "n/a"
+                  : v.how === "waits_for_settlement"
+                    ? "Waits for settlement"
+                    : v.how === "blocked"
+                      ? `Pool cannot buy now (${v.blocked})`
+                      : `${amount2(micro(v.usdc))} tUSDC`;
+              const canClose = v !== null && (v.how === "sell" || v.how === "redeem");
+              return (
+                <article key={id} className="flex flex-col gap-4 rounded-[32px] bg-surface p-6 md:p-7">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="flex flex-col gap-0.5">
+                      <span className="font-bold">
+                        {bill ? "Bill Lock" : "Revenue Lock"}, {seriesName(r.s)}
+                      </span>
+                      <span className="text-[13px] text-ink-2">{status}</span>
+                    </span>
+                    <span className={`rounded-full px-3 py-1 text-[13px] font-bold ${bill ? "bg-[#dff3ea] text-up" : "bg-[#fbe7e3] text-down"}`}>
+                      {bill ? "UP" : "DOWN"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    {(
+                      [
+                        ["Claims held", amount2(micro(r.l.escrowAmount))],
+                        ["Paid", `${amount2(micro(r.l.paid))} tUSDC`],
+                        ["GPU-hours per period", `${r.l.hours}`],
+                        [bill ? "Your rate" : "Your earnings", r.l.refRate > 0n ? `$${micro(r.l.refRate).toFixed(4)} /hr` : "n/a"],
+                      ] as const
+                    ).map(([k, val]) => (
+                      <span key={k} className="flex flex-col gap-0.5">
+                        <span className="text-[13px] text-ink-2">{k}</span>
+                        <span className="font-mono">{val}</span>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex flex-col gap-1 rounded-[18px] bg-surface-2 p-4">
+                    <span className="text-[13px] text-ink-2">{v?.how === "redeem" ? "Redeem pays" : "Close pays now"}</span>
+                    <span className="font-mono text-xl">{value}</span>
+                  </div>
+                  <label className="flex items-center gap-2.5 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={r.l.autoRoll}
+                      disabled={busy !== null}
+                      onChange={(e) => act(`roll-${id}`, `Auto-roll turned ${e.target.checked ? "on" : "off"}`, "Auto-roll change failed", () => setAutoRoll(connection, wallet, r.l, e.target.checked))}
+                      className="size-4 accent-ink"
+                    />
+                    {busy === `roll-${id}` ? "Waiting for your wallet..." : "Roll into the next series after settlement"}
+                  </label>
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      onClick={() => close(r)}
+                      disabled={busy !== null || !canClose}
+                      className="h-11 rounded-full bg-ink px-5 text-sm font-semibold text-white disabled:bg-line disabled:text-muted"
+                    >
+                      {busy === `close-${id}` ? "Waiting..." : v?.how === "redeem" ? "Close and redeem" : "Close and sell"}
+                    </button>
+                    <button
+                      onClick={() => act(`out-${id}`, "Claims moved to your wallet", "Withdraw failed", () => withdrawLockClaims(connection, wallet, r.s, r.l))}
+                      disabled={busy !== null}
+                      className="h-11 rounded-full bg-surface px-5 text-sm font-semibold ring-1 ring-line disabled:opacity-60"
+                    >
+                      {busy === `out-${id}` ? "Waiting..." : "Move claims to wallet"}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </Section>
 
       <Section title="Claims in your wallet" note="Bought or minted, not inside a lock">
         {data.holdings.length === 0 ? (
