@@ -120,6 +120,12 @@ export default async function MarketPage({ searchParams }: Props) {
         <p className="rounded-[32px] bg-surface p-8 text-ink-2">The market cannot be read from Solana right now. Try again in a minute.</p>
       ) : view === "open" ? (
         <>
+          {open.length > 0 && (
+            <p className="mb-2 flex items-center gap-1.5 px-2 text-[13px] text-muted md:hidden">
+              <Icon name="arrow-left-right" className="size-3.5" />
+              Swipe the table sideways to see prices and Trade.
+            </p>
+          )}
           <section className="overflow-x-auto rounded-[32px] bg-surface px-6 py-3 md:px-8">
             {open.length === 0 ? (
               <p className="py-8 text-ink-2">No open series right now.</p>
@@ -127,7 +133,7 @@ export default async function MarketPage({ searchParams }: Props) {
               <table className="w-full min-w-[860px] text-left">
                 <thead>
                   <tr className="border-b border-line text-sm text-ink-2">
-                    <th className="px-1 py-4 font-semibold">Series</th>
+                    <th className="sticky left-0 z-[1] bg-surface px-1 py-4 font-semibold">Series</th>
                     <th className="px-1 py-4 font-semibold">Band</th>
                     <th className="px-1 py-4 font-semibold">Index now</th>
                     <th className="px-1 py-4 font-semibold">Closes in</th>
@@ -143,7 +149,7 @@ export default async function MarketPage({ searchParams }: Props) {
                     const closed = now >= s.closeTs;
                     return (
                       <tr key={s.address.toBase58()} className="border-b border-line last:border-0">
-                        <td className="px-1 py-4">
+                        <td className="sticky left-0 z-[1] bg-surface px-1 py-4">
                           <span className="flex flex-wrap items-center gap-3 text-[17px] font-extrabold">
                             {seriesName(s)}
                             {isShort(s) && <ShortLabel />}
