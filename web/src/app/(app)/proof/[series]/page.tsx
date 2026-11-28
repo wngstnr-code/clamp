@@ -7,7 +7,7 @@ import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { ProofCheck } from "@/components/proof-check";
 import { RPC_URL } from "@/lib/config";
-import { CLASSES, explorerTx, when } from "@/lib/index-data";
+import { CLASSES, dayMonth, explorerTx, hhmm, when } from "@/lib/index-data";
 import { usd4 } from "@/lib/live-index";
 import { KIND_NAMES, micro, seriesName } from "@/lib/market";
 import { parseAddress } from "@/lib/market-data";
@@ -91,8 +91,9 @@ export default async function ProofPage({ params }: Props) {
                 ["Class", cls?.name ?? `Class ${s.classId}`],
                 ["Period", KIND_NAMES[s.kind] ?? ""],
                 ["Band", `${usd4(micro(s.lower))} to ${usd4(micro(s.upper))}`],
-                ["Started", when(s.startTs, now)],
-                ["Expired", when(s.expiryTs, now)],
+                // always with the date, so start and expiry read the same way
+                ["Started", `${dayMonth(s.startTs)} ${hhmm(s.startTs)} UTC`],
+                ["Expired", `${dayMonth(s.expiryTs)} ${hhmm(s.expiryTs)} UTC`],
                 ["Address", `${address.slice(0, 6)}...${address.slice(-4)}`],
               ] as const
             ).map(([k, v]) => (
