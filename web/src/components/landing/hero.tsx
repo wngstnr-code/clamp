@@ -39,7 +39,7 @@ export function Hero({ rtx, h100 }: { rtx: LiveIndex; h100: LiveIndex }) {
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Button href="/lock/bill">Lock my bill</Button>
-            <Button href="#demo" variant="secondary" icon="play">
+            <Button href="#demo" variant="secondary-white" icon="play">
               Watch the demo
             </Button>
           </div>
