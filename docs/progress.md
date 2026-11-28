@@ -268,6 +268,12 @@ Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it
 
 ## Session log
 
+### 2026-11-29 01:17 WIB, vault follows pen.dev (AG)
+
+- Vault deposit and withdraw panel follows pen.dev (8 · Vault): 480 px column, thin ring instead of a shadow, label and balance inside the grey amount box, the note inside the card, the yellow Warning of the design system for "free now" and "waiting for settlement", and the centred "No deposit yet" card with a "Make a deposit" button that focuses the amount. The panel keeps its earlier, smaller type (AG's call); the page type (stat values 26 px, table rows 17 px) follows pen.dev. Spacing is tighter like the lock and index pages.
+- The hero's "Watch the demo" button stays white on hover (new `secondary-white` button variant).
+- Checked: `tsc`, check-dashes. Not tried in a browser.
+
 ### 2026-11-29 00:56 WIB, index charts as step lines (AG)
 
 - Index detail page: the bars became a step line (pen.dev "Index · Chart options", option B), `web/src/components/step-chart.tsx`. Over 24 hours each step is one accepted update; over 7 days each step is one hour, the time-weighted average of that hour as settlement counts it. It tags the current value on the right, draws the band of the open weekly series (else daily) as dotted lines, fades the area, breaks the line after 2 hours without an update, and shows a crosshair tooltip. `readOpenSeries` now also reads `lower` and `upper` from the Supabase `series` table.
