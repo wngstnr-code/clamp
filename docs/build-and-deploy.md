@@ -254,7 +254,8 @@ pnpm --filter web typecheck
 
 - `web/next.config.ts` loads the root `.env` (one env file for the repo). Without `NEXT_PUBLIC_SOLANA_RPC_URL` the app uses the public devnet endpoint.
 - `fs` is aliased to an empty module in the browser bundle: Anchor's browser build `require`s it in `NodeWallet`, which the app never uses.
-- Not deployed yet. Planned: Vercel with the root directory `web/`. Only `NEXT_PUBLIC_` variables reach the browser.
+- Deployed on 2026-11-28 as the Vercel project `clamp-web` (separate from `clamp-backend`): framework Next.js, root directory `web`, connected to `wngstnr-code/clamp`, so every push to `main` deploys it. Live at **https://clampgpu.vercel.app** (also `clamp-web-sigma.vercel.app`; `clamp-web.vercel.app` and `clamp.vercel.app` belong to others). Env on the project: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`; the RPC and the backend URL use the defaults in the code. Only `NEXT_PUBLIC_` variables reach the browser.
+- Never deploy the web app from a local folder: the repo root is linked to `clamp-backend`, and a local upload could include `.env`. Redeploy by pushing to `main`, or with `vercel api /v13/deployments -X POST` and a `gitSource` of `main`.
 
 ## 6. Text check
 
