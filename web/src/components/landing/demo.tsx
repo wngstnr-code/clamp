@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
+import { DEMO_VIDEO_URL } from "@/lib/config";
 
 const FLOW = [
   ["Connect your bill", "A read-only key or an invoice file."],
@@ -28,7 +29,7 @@ export function Demo() {
           See a lock in two minutes.
         </h2>
         <div>
-          <Button href="#demo" variant="secondary" icon="play">
+          <Button href={DEMO_VIDEO_URL} variant="secondary" icon="play">
             Watch the demo
           </Button>
         </div>

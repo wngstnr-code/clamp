@@ -2,6 +2,7 @@ import Image from "next/image";
 import { Button } from "@/components/button";
 import { type LiveIndex, usd4 } from "@/lib/live-index";
 import { LandingNav } from "./nav";
+import { DEMO_VIDEO_URL } from "@/lib/config";
 
 function IndexValue({ name, index }: { name: string; index: LiveIndex }) {
   return (
@@ -39,7 +40,7 @@ export function Hero({ rtx, h100 }: { rtx: LiveIndex; h100: LiveIndex }) {
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Button href="/lock/bill">Lock my bill</Button>
-            <Button href="#demo" variant="secondary-white" icon="play">
+            <Button href={DEMO_VIDEO_URL} variant="secondary-white" icon="play">
               Watch the demo
             </Button>
           </div>

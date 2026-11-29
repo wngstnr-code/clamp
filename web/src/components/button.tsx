@@ -31,9 +31,12 @@ type Props = {
 
 export function Button({ href, children, variant = "primary", icon = "arrow-up-right" }: Props) {
   const v = VARIANTS[variant];
+  // Links to other sites (the demo video) open in a new tab.
+  const external = /^https?:\/\//.test(href);
   return (
     <Link
       href={href}
+      {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
       className={`group inline-flex h-12 items-center gap-3 rounded-full py-1.5 pr-1.5 pl-[22px] text-[15px] font-medium transition-[background-color,color,box-shadow,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${v.pill}`}
     >
       {children}
