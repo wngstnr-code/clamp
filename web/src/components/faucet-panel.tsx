@@ -27,12 +27,14 @@ function wait(seconds: number) {
 /** The faucet card in every state of the design: no wallet, ready, claimed, already claimed today, no SOL. */
 export function FaucetPanel() {
   const { connection } = useConnection();
-  const { publicKey, sendTransaction } = useWallet();
+  const { publicKey, signTransaction } = useWallet();
   const { setVisible } = useWalletModal();
   const [info, setInfo] = useState<Info | null>(null);
   const [busy, setBusy] = useState(false);
   const [sig, setSig] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The send did not land on devnet: most often the wallet itself is set to mainnet.
+  const [networkHint, setNetworkHint] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!publicKey) return setInfo(null);
@@ -57,9 +59,10 @@ export function FaucetPanel() {
   }, [refresh]);
 
   const claim = async () => {
-    if (!publicKey) return;
+    if (!publicKey || !signTransaction) return;
     setBusy(true);
     setError(null);
+    setNetworkHint(false);
     try {
       const ix = new TransactionInstruction({
         programId: TEST_USDC_PROGRAM_ID,
@@ -75,18 +78,27 @@ export function FaucetPanel() {
           { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
         ],
       });
-      const s = await sendTransaction(new Transaction().add(ix), connection);
-      await connection.confirmTransaction(s, "confirmed");
+      // The wallet only signs; the app sends through its own devnet RPC, like the other pages do. A wallet
+      // left on mainnet would otherwise send the claim to mainnet, where it never confirms.
+      const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+      const tx = new Transaction({ feePayer: publicKey, blockhash, lastValidBlockHeight }).add(ix);
+      const signed = await signTransaction(tx);
+      const s = await connection.sendRawTransaction(signed.serialize());
+      await connection.confirmTransaction({ signature: s, blockhash, lastValidBlockHeight }, "confirmed");
       setSig(s);
       await refresh();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+      const network = /not confirmed|block height exceeded|blockhash not found|network|cluster/i.test(msg);
+      setNetworkHint(network);
       setError(
         /reject|denied|cancel/i.test(msg)
           ? "You cancelled the claim in your wallet."
           : /0x1770|Cooldown/i.test(msg)
             ? "This wallet already claimed in the last 24 hours."
-            : `The claim failed: ${msg.slice(0, 160)}`,
+            : network
+              ? "The claim did not reach devnet. Check that your wallet is on devnet and try again."
+              : `The claim failed: ${msg.slice(0, 160)}`,
       );
     } finally {
       setBusy(false);
@@ -151,6 +163,7 @@ export function FaucetPanel() {
         </a>
       )}
       {error && <p className="rounded-[14px] bg-[#fbe7e3] px-4 py-3 text-sm text-down">{error}</p>}
+      {networkHint && <DevnetSteps />}
 
       {!publicKey ? (
         <div className="flex flex-col gap-2">
@@ -213,5 +226,22 @@ export function FaucetPanel() {
         </button>
       )}
     </section>
+  );
+}
+
+/** How to put a wallet on devnet. A page cannot switch the wallet's network itself, so it shows the steps. */
+function DevnetSteps() {
+  return (
+    <div role="status" className="flex gap-4 rounded-[24px] bg-[#fdf3d7] p-5 text-[#5c4300]">
+      <Icon name="triangle-alert" className="size-[22px] shrink-0 text-[#8a6400]" />
+      <div className="flex flex-col gap-1.5">
+        <p className="text-base font-extrabold">Put your wallet on devnet</p>
+        <ol className="list-decimal pl-5 text-sm">
+          <li>Phantom: Settings, Developer Settings, turn on Testnet Mode, pick Solana Devnet.</li>
+          <li>Other wallets: pick Devnet in the network settings.</li>
+        </ol>
+        <p className="text-sm">Then press Claim again. Your devnet SOL shows in the wallet once it is on devnet.</p>
+      </div>
+    </div>
   );
 }
