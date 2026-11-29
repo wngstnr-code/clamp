@@ -268,6 +268,18 @@ Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it
 
 ## Session log
 
+### 2026-11-29 10:55 WIB, issue #6 items 1 to 6: fresh index, live balance, chart labels, phone layouts (AG)
+
+- The Supabase reads in `web/src/lib/index-data.ts` use `cache: "no-store"` instead of `revalidate: 60`, so the first visit after a quiet hour no longer shows an index history hours old.
+- Both catches call `unstable_rethrow`, so Next sees the dynamic fetch instead of the catch swallowing it and prerendering empty data. `/prices` is now rendered per request (was ISR 1 min), like `/prices/[class]`.
+- Checked: `pnpm build` (no read errors in the log), `/prices/rtx-4090` in the dev server shows the newest update.
+- Item 2: the navbar tUSDC chip subscribes with `onAccountChange` to the wallet's tUSDC account and re-reads the balance on every change, so it follows a lock, trade, vault deposit or faucet claim (also the first claim that creates the account). Checked: `tsc`, `pnpm build`, an `onAccountChange` subscription on public devnet delivers notifications (Clock sysvar, 31 in 8 s). Not tried with a real wallet transaction yet.
+- Item 3: `step-chart.tsx` measures the time axis and keeps a round time only when it clears the start and "now" labels by 16 px; below 360 px the start and end labels shorten (`03:45`, `now`). Checked at 390 and 1440 px, day and week view: no overlap.
+- Item 4: the four stat boxes of a lock card in Positions are one column of label and value rows below 640 px (smaller value font). Not seen in a browser: it needs a wallet with a lock.
+- Item 5: Proof shows one block per row below 640 px (label and Match mark, then "Your browser" and "On-chain"), the table from 640 px. Checked at 390 px: no side scroll.
+- Item 6: `/prices` shows one card per provider below 640 px (status and the price per class), the table from 640 px. Checked at 390 and 1440 px.
+- Seen while checking: at 390 px the index chart plot is only about 125 px wide (price axis 56 px and value tags 92 px take the rest). Not in #6; left as is.
+
 ### 2026-11-29 10:35 WIB, M7: README, demo video, faucet fix (Wangsit)
 
 - Faucet: the wallet only signs the claim and the app sends it through its own devnet RPC (`a3600c3`), so a wallet left on mainnet no longer hangs on "Waiting for your wallet". A failed send shows how to put the wallet on devnet.
