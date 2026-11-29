@@ -125,7 +125,33 @@ export function ProofCheck({ address, aside }: { address: string; aside: React.R
         )}
       </section>
 
-      <section className="mt-5 overflow-x-auto rounded-[36px] bg-surface px-6 py-2 md:px-8">
+      {/* Phones: one block per row, so both values and the match mark stay in view without a side scroll. */}
+      <section className="mt-5 rounded-[36px] bg-surface px-6 py-2 sm:hidden">
+        {rows.map(([k, mine, chain, same]) => (
+          <div key={k} className="flex flex-col gap-2 border-b border-line py-4 last:border-0">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[17px] font-semibold">{k}</span>
+              <span className={`inline-flex shrink-0 items-center gap-1.5 text-sm font-bold ${same ? "text-up" : "text-down"}`}>
+                <Icon name={same ? "check" : "triangle-alert"} className="size-4" />
+                {same ? "Match" : "Differs"}
+              </span>
+            </div>
+            {(
+              [
+                ["Your browser", mine],
+                ["On-chain", chain],
+              ] as const
+            ).map(([label, v]) => (
+              <div key={label} className="flex items-baseline justify-between gap-3">
+                <span className="shrink-0 text-[13px] text-ink-2">{label}</span>
+                <span className="min-w-0 text-right font-mono text-[15px] break-all">{v}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </section>
+
+      <section className="mt-5 hidden overflow-x-auto rounded-[36px] bg-surface px-6 py-2 sm:block md:px-8">
         <table className="w-full min-w-[680px] text-left">
           <thead>
             <tr className="border-b border-line text-sm text-ink-2">
