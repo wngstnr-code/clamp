@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { dayMonth, hhmm } from "@/lib/index-data";
 import { usd4 } from "@/lib/live-index";
 
@@ -12,6 +12,9 @@ const H = 260;
 const HOUR = 3_600;
 // No update for longer than this and the index stops counting time (MAX_GAP in the program): the line breaks.
 const MAX_GAP = 7_200;
+// Rough width of one character of the 13 px axis labels, on the safe side, and the gap kept between labels.
+const CHAR_PX = 7.5;
+const LABEL_GAP = 16;
 
 /** A drawn step: its value from `ts` on, and what the tooltip says about it. */
 type Step = { ts: number; price: number; note: string };
@@ -87,6 +90,17 @@ export function StepChart({
   const gradient = useId();
   const plot = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ x: number; i: number } | null>(null);
+  // Width of the time axis in px, measured, so labels that would overlap can be left out.
+  const axis = useRef<HTMLDivElement>(null);
+  const [axisW, setAxisW] = useState(0);
+  useEffect(() => {
+    const el = axis.current;
+    if (!el) return;
+    setAxisW(el.getBoundingClientRect().width);
+    const ro = new ResizeObserver(([e]) => setAxisW(e!.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [steps.length > 0]); // the axis exists only once there are steps
 
   if (steps.length === 0) return <p className="py-24 text-center text-sm text-ink-2">History is not available right now.</p>;
 
@@ -119,14 +133,24 @@ export function StepChart({
   const grid = flat ? [lo] : [hi, (hi + lo) / 2, lo];
   const gridLabels = tickLabels(grid);
 
-  // Round times on the x axis: every 6 hours over a day, every day over a week. A label that would
-  // crowd the start or the "now" label is left out.
+  // Round times on the x axis: every 6 hours over a day, every day over a week. The start and "now"
+  // labels get shorter on a narrow axis, and a round time that would touch a kept label is left out.
   const every = week ? 24 * HOUR : 6 * HOUR;
   const span = to - from;
+  const px = (text: string) => text.length * CHAR_PX;
+  const short = axisW < 360;
+  const startText = week ? dayMonth(from) : short ? hhmm(from) : `${hhmm(from)} yesterday`;
+  const nowText = short ? "now" : `${hhmm(to)} now`;
   const marks: number[] = [];
-  for (let t = Math.ceil(from / every) * every; t < to; t += every) {
-    const f = (t - from) / span;
-    if (f > 0.1 && f < 0.86) marks.push(t);
+  let right = px(startText); // right edge of the last kept label
+  const limit = axisW - px(nowText); // left edge of the "now" label
+  for (let t = Math.ceil(from / every) * every; axisW > 0 && t < to; t += every) {
+    const x = ((t - from) / span) * axisW;
+    const half = px(week ? dayMonth(t) : hhmm(t)) / 2;
+    if (x - half >= right + LABEL_GAP && x + half <= limit - LABEL_GAP) {
+      marks.push(t);
+      right = x + half;
+    }
   }
 
   const onMove = (e: React.PointerEvent) => {
@@ -237,14 +261,14 @@ export function StepChart({
           </span>
         </div>
       </div>
-      <div className="relative mr-[104px] ml-[68px] h-5 text-[13px] whitespace-nowrap text-muted">
-        <span className="absolute left-0">{week ? dayMonth(from) : `${hhmm(from)} yesterday`}</span>
+      <div ref={axis} className="relative mr-[104px] ml-[68px] h-5 text-[13px] whitespace-nowrap text-muted">
+        <span className="absolute left-0">{startText}</span>
         {marks.map((t) => (
           <span key={t} className="absolute -translate-x-1/2" style={{ left: `${((t - from) / span) * 100}%` }}>
             {week ? dayMonth(t) : hhmm(t)}
           </span>
         ))}
-        <span className="absolute right-0">{hhmm(to)} now</span>
+        <span className="absolute right-0">{nowText}</span>
       </div>
       <p className="text-sm text-ink-2">
         {week
