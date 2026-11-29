@@ -1,5 +1,6 @@
 import { CLASS_H100, CLASS_RTX4090, classPda, clampProgram, SOURCE_NAMES } from "@clamp/sdk";
 import { Connection } from "@solana/web3.js";
+import { unstable_rethrow } from "next/navigation";
 import { RPC_URL } from "./config";
 
 /** URL slug of each class on the index pages. */
@@ -31,7 +32,7 @@ async function supa<T>(path: string): Promise<T | null> {
   try {
     const res = await fetch(`${SUPA_URL}/rest/v1/${path}`, {
       headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}` },
-      next: { revalidate: 60 },
+      cache: "no-store", // a cached answer can be hours old after a quiet period (issue 6)
     });
     if (!res.ok) {
       console.error(`supabase read failed: ${path.split("?")[0]} HTTP ${res.status}`);
@@ -39,6 +40,7 @@ async function supa<T>(path: string): Promise<T | null> {
     }
     return (await res.json()) as T;
   } catch (e) {
+    unstable_rethrow(e); // let Next see that the page must render per request
     console.error(`supabase read failed: ${path.split("?")[0]}`, e);
     return null;
   }
@@ -153,11 +155,12 @@ export async function countUpdates(classId: number, since: number): Promise<numb
   try {
     const res = await fetch(`${SUPA_URL}/rest/v1/index_updates?select=id&class_id=eq.${classId}&ts=gte.${iso(since)}&limit=1`, {
       headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}`, Prefer: "count=exact" },
-      next: { revalidate: 60 },
+      cache: "no-store", // a cached answer can be hours old after a quiet period (issue 6)
     });
     const total = res.headers.get("content-range")?.split("/")[1];
     return res.ok && total && total !== "*" ? Number(total) : null;
-  } catch {
+  } catch (e) {
+    unstable_rethrow(e);
     return null;
   }
 }
