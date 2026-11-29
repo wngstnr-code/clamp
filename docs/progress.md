@@ -7,7 +7,7 @@ Update this file at the end of every session and after every milestone. Newest e
 
 | Item              | Value                                                                                                                                                                                                                                        |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase | M0, M1, M2 done before the hackathon. **M3 in progress since 2026-11-27 22:09 WIB** (hackathon window): stage 1 (lock instructions and tests) done in code. Work goes stage by stage: after each stage, report and wait. |
+| Phase | M0, M1, M2 done before the hackathon. M3 to M6 done during it (kickoff 2026-11-27 22:00 WIB). **M7 submission on 2026-11-29**: README, demo video, faucet fix done; the form is submitted by the team before 14:00 WIB. |
 | Current milestone | M3 Bill Lock (Wangsit: program, proxy, SDK. AG: Bill Lock and positions pages) |
 | Deadline          | Sunday 2026-11-29, hour not confirmed                                                                                                                                                                                                        |
 | Hard dates        | Index live on devnet by 2026-11-20: **met 2026-11-18**. First weekly series created by 2026-11-21: open.                                                                                                                                     |
@@ -120,7 +120,7 @@ The docs rely on these. Write the result here and fix the docs if the answer is 
 | M4 Vault complete | Wangsit part done 2026-11-27 (tests and devnet check, the program code was already there from M2). AG part open (vault page). |
 | M5 Revenue Lock | Wangsit part done in code 2026-11-27 (earnings proxy and parser, tests with a fake provider). Not tried with a host account: no pilot owner yet, so the done-when uses hours typed in by the owner. AG part open (Revenue Lock page). |
 | M6 Proof, SDK, auto-roll, Nosana | Wangsit part **done 2026-11-28**: code, deploy and the done-when (a lock rolled into the next series by the tick at 23:47 WIB). AG part done 2026-11-28 (proof page with `verifySettlement`, auto-roll switch, Nosana earnings). |
-| M7 Submission                    | not started                                                                                                                                                                                                                      |
+| M7 Submission | 2026-11-29: README with before and during, verify command and onchain proof; demo video (1:37, ElevenLabs voice, made with Remotion from real devnet captures); faucet claim sends through the devnet RPC (`a3600c3`). Form submission by the team. |
 
 
 ## Review notes
@@ -267,6 +267,14 @@ Checked: `anchor build`, 89 Rust tests, 74 SDK tests, 23 backend tests, clippy, 
 Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it must be public before the deadline).
 
 ## Session log
+
+### 2026-11-29 10:35 WIB, M7: README, demo video, faucet fix (Wangsit)
+
+- Faucet: the wallet only signs the claim and the app sends it through its own devnet RPC (`a3600c3`), so a wallet left on mainnet no longer hangs on "Waiting for your wallet". A failed send shows how to put the wallet on devnet.
+- Review of AG's latest web work (`04b9bfe`): issue #4 and #5 items fixed and closed (index pages moved to `/prices`, landing back on `/`). Two small notes not filed yet: the Proof comparison table is cut at 390 px with no swipe hint, and the navbar tUSDC chip does not refresh after a lock.
+- Demo video (not in git, `video/`): screen captures of the production build on the laptop with a devnet test wallet (`test-user-1`, key read from disk, never shown), ElevenLabs voice, Remotion. Real devnet actions made for it: three Bill Locks on RTX 4090 weekly seq 1 from the web app (about 5 tUSDC each, last tx `3tTLW6ss...`), 1 devnet SOL to test user 1 and 0.5 devnet SOL to Wangsit's Phantom from the deployer.
+- Checks for the README: 111 Rust tests, 120 SDK tests, 47 backend tests pass; `verifySettlement` gives 18 of 18 settled series match (21 series, 3 open).
+- README written (judge-facing: overview, problem, solution, diagrams, security, verify command, deployments, onchain proof, try it, before and during, limits, stack, setup). Banner in `docs/assets/clamp-banner.png`.
 
 ### 2026-11-29 02:05 WIB, issue #4 code items (AG)
 
