@@ -306,7 +306,8 @@ export function PositionsView() {
                       {tag.label}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                  {/* Phones: one row per stat, label left and value right, so the values are not cut. */}
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4">
                     {(
                       [
                         ["Holds", `${amount2(held)} ${side}`],
@@ -315,9 +316,12 @@ export function PositionsView() {
                         ["Ends", at(r.s.expiryTs)],
                       ] as const
                     ).map(([k, val]) => (
-                      <div key={k} className="flex min-w-0 flex-col gap-1 rounded-[20px] bg-surface-2 p-4">
-                        <span className="text-[13px] text-ink-2">{k}</span>
-                        <span className="truncate font-mono text-[19px]">{val}</span>
+                      <div
+                        key={k}
+                        className="flex min-w-0 items-baseline justify-between gap-3 rounded-[20px] bg-surface-2 px-4 py-3 sm:flex-col sm:items-start sm:justify-start sm:gap-1 sm:p-4"
+                      >
+                        <span className="shrink-0 text-[13px] text-ink-2">{k}</span>
+                        <span className="truncate font-mono text-base sm:text-[19px]">{val}</span>
                       </div>
                     ))}
                   </div>
