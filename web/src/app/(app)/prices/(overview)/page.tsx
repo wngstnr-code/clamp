@@ -116,6 +116,15 @@ export default async function IndexPage() {
   const missing = data.flatMap((d) =>
     notAnswering(d.updates ?? []).map((m) => ({ ...m, cls: d.info.name, used: d.updates![0]!.sources.filter((s) => s.weight > 0) })),
   );
+  // Each provider's latest price per class and whether the index used it, for the table and the phone cards.
+  const providers = SOURCE_IDS.map((id) => {
+    const cells = data.map((d) => d.updates?.[0]?.sources.find((s) => s.id === id));
+    const used = cells.filter((s) => s && s.weight > 0).length;
+    const known = cells.filter(Boolean).length;
+    const status =
+      known === 0 ? "Not available" : used === known ? "Answering" : used === 0 ? "Left out" : `Used for ${used} of ${known}`;
+    return { id, cells, used, status };
+  });
 
   return (
     <>
@@ -163,7 +172,29 @@ export default async function IndexPage() {
           <h2 className="text-2xl leading-tight font-extrabold">What each provider charges right now</h2>
           {lastTs > 0 && <span className="text-[15px] text-ink-2">Last update, {when(lastTs, now)}</span>}
         </div>
-        <div className="overflow-x-auto">
+        {/* Phones: one card per provider, so every price and the status stay in view without a side scroll. */}
+        <div className="flex flex-col sm:hidden">
+          {providers.map(({ id, cells, used, status }) => (
+            <div key={id} className={`flex flex-col gap-2 border-b border-line py-4 last:border-0 ${used === 0 ? "text-muted" : ""}`}>
+              <div className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-3 text-[17px] font-bold">
+                  <ProviderMark name={sourceName(id)} faded={used === 0} />
+                  {sourceName(id)}
+                </span>
+                <span className="text-right text-sm text-ink-2">{status}</span>
+              </div>
+              {cells.map((s, i) => (
+                <div key={i} className="flex items-baseline justify-between gap-3">
+                  <span className="text-[13px] text-ink-2">{data[i]!.info.name}</span>
+                  <span className={`font-mono text-base ${s && s.weight === 0 ? "text-muted" : ""}`}>
+                    {!s || s.price === 0 ? "no price" : usd4(s.price)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[560px] text-left">
             <thead>
               <tr className="border-b border-line text-sm text-ink-2">
@@ -177,29 +208,22 @@ export default async function IndexPage() {
               </tr>
             </thead>
             <tbody>
-              {SOURCE_IDS.map((id) => {
-                const cells = data.map((d) => d.updates?.[0]?.sources.find((s) => s.id === id));
-                const used = cells.filter((s) => s && s.weight > 0).length;
-                const known = cells.filter(Boolean).length;
-                const status =
-                  known === 0 ? "Not available" : used === known ? "Answering" : used === 0 ? "Left out" : `Used for ${used} of ${known}`;
-                return (
-                  <tr key={id} className={`border-b border-line last:border-0 ${used === 0 ? "text-muted" : ""}`}>
-                    <td className="px-1 py-3">
-                      <span className="flex items-center gap-3.5 text-[17px] font-bold">
-                        <ProviderMark name={sourceName(id)} faded={used === 0} />
-                        {sourceName(id)}
-                      </span>
+              {providers.map(({ id, cells, used, status }) => (
+                <tr key={id} className={`border-b border-line last:border-0 ${used === 0 ? "text-muted" : ""}`}>
+                  <td className="px-1 py-3">
+                    <span className="flex items-center gap-3.5 text-[17px] font-bold">
+                      <ProviderMark name={sourceName(id)} faded={used === 0} />
+                      {sourceName(id)}
+                    </span>
+                  </td>
+                  {cells.map((s, i) => (
+                    <td key={i} className={`px-1 py-3 text-right font-mono text-[17px] ${s && s.weight === 0 ? "text-muted" : ""}`}>
+                      {!s || s.price === 0 ? "no price" : usd4(s.price)}
                     </td>
-                    {cells.map((s, i) => (
-                      <td key={i} className={`px-1 py-3 text-right font-mono text-[17px] ${s && s.weight === 0 ? "text-muted" : ""}`}>
-                        {!s || s.price === 0 ? "no price" : usd4(s.price)}
-                      </td>
-                    ))}
-                    <td className="px-1 py-3 text-right text-[17px] text-ink-2">{status}</td>
-                  </tr>
-                );
-              })}
+                  ))}
+                  <td className="px-1 py-3 text-right text-[17px] text-ink-2">{status}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
