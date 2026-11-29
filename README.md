@@ -14,7 +14,7 @@ A two-way price lock for GPU rental. Renters lock their bill, GPU owners lock th
 ![Supabase](https://img.shields.io/badge/data-Supabase-3ECF8E)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-**[Launch app](https://clampgpu.vercel.app)** | **[Backend health](https://clamp-backend.vercel.app/health)** | **[Program on Explorer](https://explorer.solana.com/address/wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC?cluster=devnet)** | **[Docs](docs/product-spec.md)**
+**[Launch app](https://clampgpu.vercel.app)** | **[Demo video](https://youtu.be/PhKu4WqLRS8)** | **[Backend health](https://clamp-backend.vercel.app/health)** | **[Program on Explorer](https://explorer.solana.com/address/wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC?cluster=devnet)** | **[Docs](docs/product-spec.md)**
 
 <img src="docs/assets/clamp-banner.png" alt="Ride the GPU price waves. Or lock them." width="100%">
 
@@ -213,6 +213,8 @@ Real devnet transactions.
 Check any index report against its raw provider files: `pnpm --filter @clamp/backend verify <signature>`.
 
 ## Try it
+
+Watch the [demo video](https://youtu.be/PhKu4WqLRS8) (1:37, real devnet state), then try it yourself:
 
 1. Open https://clampgpu.vercel.app and connect a Solana wallet set to **devnet** (Phantom: Settings, Developer Settings, Testnet Mode, Solana Devnet).
 2. **Faucet**: get devnet SOL from the Solana faucet, then claim 1,000 tUSDC.
