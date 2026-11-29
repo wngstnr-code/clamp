@@ -27,18 +27,22 @@ function Balance() {
     setTusdc(null);
     if (!publicKey) return;
     let live = true;
+    const ata = getAssociatedTokenAddressSync(TUSDC_MINT, publicKey);
     // A missing token account means the wallet holds no tUSDC yet.
-    connection
-      .getTokenAccountBalance(
-        getAssociatedTokenAddressSync(TUSDC_MINT, publicKey),
-      )
-      .then(
-        (b) => b.value.uiAmount ?? 0,
-        () => 0,
-      )
-      .then((v) => live && setTusdc(v));
+    const read = () =>
+      connection
+        .getTokenAccountBalance(ata, "confirmed")
+        .then(
+          (b) => b.value.uiAmount ?? 0,
+          () => 0,
+        )
+        .then((v) => live && setTusdc(v));
+    read();
+    // Re-read after any change to the account (lock, trade, vault, faucet), also when the faucet creates it.
+    const sub = connection.onAccountChange(ata, read, { commitment: "confirmed" });
     return () => {
       live = false;
+      connection.removeAccountChangeListener(sub);
     };
   }, [connection, publicKey]);
 
