@@ -1,0 +1,350 @@
+<div align="center">
+
+<img src="web/public/logo.svg" alt="Clamp" width="96">
+
+# Clamp
+
+### Lock your GPU rental bill, like a fixed price contract, on Solana.
+
+A two-way price lock for GPU rental. Renters lock their bill, GPU owners lock their revenue, and every payout is computed on-chain from a public GPU rental price index.
+
+![Solana devnet](https://img.shields.io/badge/Solana-devnet-9945FF)
+![Anchor](https://img.shields.io/badge/Anchor-1.2.2-4361ff)
+![Verified build](https://img.shields.io/badge/program-verified_build-1f9d63)
+![Supabase](https://img.shields.io/badge/data-Supabase-3ECF8E)
+[![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+
+**[Launch app](https://clampgpu.vercel.app)** | **[Backend health](https://clamp-backend.vercel.app/health)** | **[Program on Explorer](https://explorer.solana.com/address/wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC?cluster=devnet)** | **[Docs](docs/product-spec.md)**
+
+<img src="docs/assets/clamp-banner.png" alt="Ride the GPU price waves. Or lock them." width="100%">
+
+</div>
+
+---
+
+## Overview
+
+Clamp turns the hourly GPU rental price into something you can lock. With one wallet you can:
+
+- **Lock your bill** (renters): show Clamp your Vast.ai or RunPod bill, it sizes a lock from your GPU hours, and you buy UP claims. If the average price rises, the claims pay back the extra rent.
+- **Lock your revenue** (GPU owners): show your hours and earnings (Nosana job history, or typed in), and you buy DOWN claims. If the average price falls, the claims make up the lost income.
+- **Fund the vault**: deposit test USDC, the vault keeps both sides of the pools liquid and earns the trade fees.
+- **Check every payout**: your browser recomputes any settlement from the index history on Solana and compares it with the chain.
+
+Everything runs on **Solana devnet with test USDC**. The live app has a faucet: 1,000 tUSDC per wallet every 24 hours.
+
+## The problem
+
+**GPU rent moves every hour. A budget does not.**
+
+AI teams, researchers and students rent GPUs by the hour on marketplaces like Vast.ai, RunPod, Akash and Nosana. The price for the same card moves with demand: in our own index, the H100 hourly price swung by about 15% between 18 and 29 November 2026. A small team on a fixed monthly budget cannot plan a month of compute, and a GPU owner cannot plan next month's income. Regulated futures markets solve this for energy and freight, but nothing exists for GPU hours that a small team can use with a wallet.
+
+## Our solution
+
+One USDC mints one **UP** claim and one **DOWN** claim on the average GPU rental price of a period. At the end of the period:
+
+```
+UP value   = clamp((average index - lower bound) / (upper bound - lower bound), 0, 1)
+DOWN value = 1 - UP value
+```
+
+So a pair is always worth exactly 1 USDC, and can be merged back into 1 USDC at any time.
+
+| Feature | What it means for you |
+|---|---|
+| **Fully collateralized** | Every claim is backed 1:1 by USDC in the series account. No margin, no debt, no liquidation. The most you can lose is what you paid. |
+| **Sized from your real bill** | Bill Lock reads your billing history (read-only key through a stateless proxy, or a bill file read in your browser), finds your GPU hours and your rate, and proposes the number of claims. |
+| **Four honest warnings** | Before you sign: it works both ways, it only protects inside the band, the most you can lose, and how far your own rate is from the index. |
+| **A public index** | The Clamp Index is the hourly price per GPU class from four providers, reported on-chain every 15 minutes by three reporters with a quorum of two. Every report links to its raw provider files. |
+| **Settlement anyone can check** | The average is computed on-chain from the index history. Anyone can trigger settlement, and the proof page recomputes it in the browser. |
+| **Auto-roll** | A lock can renew itself into the next series of the same class and period, with a price cap so nobody can make the owner overpay. |
+| **Admin cannot touch funds** | The admin sets reporters and parameters for future series only. No instruction lets anyone move user collateral or change a live series. |
+
+## How it works
+
+### System overview
+
+```mermaid
+flowchart TB
+    subgraph Providers["GPU marketplaces"]
+        VAST["Vast.ai"]
+        RUNPOD["RunPod"]
+        AKASH["Akash"]
+        NOSANA["Nosana"]
+    end
+
+    subgraph Reporters["Three reporters, quorum of two"]
+        R1["Worker on Vercel<br/>also the crank"]
+        R2["GitHub Actions"]
+        R3["Netlify"]
+    end
+
+    subgraph Chain["Solana devnet: program clamp"]
+        IDX["Index per GPU class<br/>median, running sums"]
+        SER["Series<br/>daily and weekly, UP and DOWN mints"]
+        POOL["Pool per series"]
+        VAULT["Vault<br/>liquidity and fees"]
+        LOCK["Locks<br/>Bill Lock and Revenue Lock"]
+    end
+
+    subgraph Off["Off-chain, holds no funds"]
+        SB[("Supabase<br/>Postgres, pg_cron, raw file bucket")]
+        PROXY["Bill and earnings proxy<br/>stateless, read-only keys"]
+    end
+
+    WEB["Web app<br/>Next.js and @clamp/sdk"]
+
+    Providers --> Reporters
+    Reporters -->|report with raw file hash| IDX
+    Reporters --> SB
+    SB -->|pg_cron every 15 min| R1
+    R1 -->|create, seed, settle, roll| SER
+    IDX --> SER
+    SER --- POOL
+    VAULT --- POOL
+    LOCK --> POOL
+    WEB --> PROXY --> Providers
+    WEB -->|one transaction| LOCK
+    WEB -->|recompute settlement| IDX
+```
+
+### Opening a Bill Lock
+
+```mermaid
+sequenceDiagram
+    actor U as Renter
+    participant W as Web app
+    participant P as Bill proxy
+    participant C as Program clamp
+
+    U->>W: bill file, or a read-only Vast.ai or RunPod key
+    W->>P: read the bill (key in memory only, never stored)
+    P-->>W: GPU hours, cost, rate per hour
+    W->>W: size the lock: hours x band width, show the four warnings
+    U->>C: open_lock (one signature)
+    C->>C: buy UP claims from the series pool, keep them in the lock escrow
+    C-->>U: lock account with claims, hours, rate and auto-roll
+    Note over C: after expiry the crank settles the series<br/>and rolls the lock if auto-roll is on
+```
+
+A Revenue Lock works the same way with DOWN claims.
+
+### Who controls what
+
+```mermaid
+flowchart LR
+    ADMIN["Config admin<br/>deployer keypair, devnet"] -->|reporters, quorum, bands, fees<br/>for future series only| CFG["Config and classes"]
+    REP["Reporters"] -->|price reports only| IDX["Index"]
+    ANY["Anyone"] -->|settle, sweep, roll| SER["Series"]
+    USER["User"] -->|owns claims, locks,<br/>vault shares| SER
+    ADMIN -. cannot move collateral<br/>or change a live series .-> SER
+```
+
+## Security and trust
+
+| | Status |
+|---|---|
+| Custody | Non-custodial. Claims are fully backed by USDC in each series account. The backend never holds user funds or user keys. |
+| Admin power | Sets reporters, quorum and parameters for future series. Cannot move collateral, pool or vault funds, cannot change a live or settled series, cannot stop mint, merge, redeem or withdraw. |
+| Oracle | Our own three reporters with a quorum of two. Every report stores the hash of its raw provider files, which are public. One reporter alone cannot move the index. |
+| Settlement | Computed on-chain from the index running sums. Gaps longer than two hours do not count, so a dead oracle cannot fill a period with an old price. 18 of 18 settled series match a browser recomputation (29 November 2026). |
+| Source verification | Verifiable build. The deployed program hash matches the repo (command below). |
+| Upgradeability | The program is upgradeable on devnet, with the deployer as upgrade authority. Mainnet needs a timelock or a frozen program. |
+| Testing | 111 Rust tests (unit and LiteSVM), 120 SDK tests, 47 backend tests. |
+| External audit | **Not done** |
+
+### Verify the deployed program
+
+Needs Docker and `solana-verify`. From a clean clone:
+
+```bash
+solana-verify verify-from-repo --current-dir -u devnet \
+  --program-id wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC \
+  https://github.com/wngstnr-code/clamp \
+  --commit-hash 18c6ddded3eecf773d5d3074d68e3bd48b7062d5 \
+  --library-name clamp -b solanafoundation/solana-verifiable-build:4.3.0
+```
+
+Expected: `Program hash matches`, hash `6e926b1c9137cda843318d967a68bd19fb5119c36f961c1d1af9410ef42e0d1f`. Or compare the on-chain hash alone with `solana-verify get-program-hash -u devnet wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC`.
+
+## Deployments (Solana devnet)
+
+| Thing | Address |
+|---|---|
+| Program `clamp` | [`wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC`](https://explorer.solana.com/address/wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC?cluster=devnet) |
+| Program `test_usdc` (faucet) | [`5QZihvTBjqZkmbX2gFcQjqnNBBq1AB3W8nRD2VeVUZLP`](https://explorer.solana.com/address/5QZihvTBjqZkmbX2gFcQjqnNBBq1AB3W8nRD2VeVUZLP?cluster=devnet) |
+| tUSDC mint (6 decimals, minted only by the faucet) | [`7Cy32ram7nmVKVzty5Bw1Px3t9Dp2cTjXC1PmbEJdt4L`](https://explorer.solana.com/address/7Cy32ram7nmVKVzty5Bw1Px3t9Dp2cTjXC1PmbEJdt4L?cluster=devnet) |
+| Vault | [`8bCLgMS6Uj2y43dzBzHMxSZwMbg3xYzjpbDwJJif95LS`](https://explorer.solana.com/address/8bCLgMS6Uj2y43dzBzHMxSZwMbg3xYzjpbDwJJif95LS?cluster=devnet) |
+| Config | [`7yFBESGPYcdomHUBCwgE33im7fGYdu4GqPCzoDLqKZk2`](https://explorer.solana.com/address/7yFBESGPYcdomHUBCwgE33im7fGYdu4GqPCzoDLqKZk2?cluster=devnet) |
+| Web app | https://clampgpu.vercel.app |
+| Backend (reporter, crank, bill proxy) | https://clamp-backend.vercel.app |
+
+<details>
+<summary><b>Index classes and reporters</b></summary>
+
+| Class | ClassConfig | IndexState |
+|---|---|---|
+| 1, RTX 4090 | `DNu7f1q7gH6Je7DzBszCDouadGYfZnTUhYxsAhU5stpa` | `AALSnfuAPegBmMthTWJ8KEXFEbz8LcgdfDbw997j3sTq` |
+| 2, H100 | `2ADhvfNd62U51EKMmPWFYNVRWbHjjxxed2S1wth3HaSW` | `8ZAzFLdgjjnhQzb7rHUy3ELsVqyrLqNxtKSjtZv6uH62` |
+
+| Reporter | Runs on | Key |
+|---|---|---|
+| 1 | Vercel (the worker, also the crank) | `FxgwWh2iMLftA5PNTKCoXyDv9BN6JbERg16Qj4f8r2Bn` |
+| 2 | GitHub Actions, scheduled | `2Yohxm6Yiip4Cync4kZpkXzS3iQ6CmEHeBedbRndQ7YQ` |
+| 3 | Netlify, scheduled | `6sCG9nh9Z3pSGYQ38UTaiDTPDyh3x8eP4RLiMccQqU7` |
+
+Quorum: 2 of 3 since 18 November 2026.
+
+</details>
+
+## Onchain proof
+
+Real devnet transactions.
+
+| What | Transaction |
+|---|---|
+| Index update for RTX 4090, three reporters, 29 Nov 03:15 UTC | [`5dth81Kb…JbQn`](https://explorer.solana.com/tx/5dth81Kb2rjYagBvYgrjWycKrCUB4UmEWwjHTe9CtuRWGQCLx8qhp1rupCrBPhVNwGDMKXyMiqY1jHikGXRLJbQn?cluster=devnet) |
+| Index update for H100, three reporters, 29 Nov 03:15 UTC | [`25yaobU4…ixcE1`](https://explorer.solana.com/tx/25yaobU4h39YtkuFCMXNfwwZjrJgyJLeuJnJRPx3UHCZpNWML4TyMVLDDgHyCcy8tvhoanGLTswzzUWJqRHixcE1?cluster=devnet) |
+| Settle H100 daily seq 6 (average $2.6960, UP 0.5496) | [`2vkQ4yEj…sCjg`](https://explorer.solana.com/tx/2vkQ4yEjAS6u2rptxnfGFXk3uFkEqSXYi65iE12k2QtqxjJEM4qxbwmJVEeQ5x4Gm7p1a4oXbMQmNSDqn7PusCjg?cluster=devnet) |
+| Open a Bill Lock from the web app, sized from a real Vast.ai bill | [`3tTLW6ss…1h7jin`](https://explorer.solana.com/tx/3tTLW6ssbjW33XxQXz3iQycNu28cfdV3VUd15KEMWFod7SUKNeH7FP5Vnrtw9Gbb5iHYRijiegm7sxhr881h7jin?cluster=devnet) |
+| Auto-roll of a lock into the next series, sent by the crank | [`3RYNybAR…4yHN`](https://explorer.solana.com/tx/3RYNybARSUmdEe5mtxLwxvJaegUHy3UZUUPYsXTZLbDApKuw53pzxtyMPzeJ3Dfk2wYy3it6oEbQo5C6ZzvB4yHN?cluster=devnet) |
+| Close a Bill Lock sized from the first real bill (M3) | [`2Am8e9KP…cJvw7`](https://explorer.solana.com/tx/2Am8e9KPrwoHNArD9Ap93v44LXbbypEsBTbr8s3D6okkEpW3LBk6ebYFP1eK2sdDzMyAvgSM51dkcJRL2Y3cJvw7?cluster=devnet) |
+
+Check any index report against its raw provider files: `pnpm --filter @clamp/backend verify <signature>`.
+
+## Try it
+
+1. Open https://clampgpu.vercel.app and connect a Solana wallet set to **devnet** (Phantom: Settings, Developer Settings, Testnet Mode, Solana Devnet).
+2. **Faucet**: get devnet SOL from the Solana faucet, then claim 1,000 tUSDC.
+3. **Index**: see the RTX 4090 and H100 index, each provider's price, and every update with its transaction and raw files.
+4. **Lock, Bill Lock**: drop a Vast.ai or RunPod billing JSON (read in your browser), or type your hours and spend. Pick daily or weekly, read the four warnings, lock.
+5. **Positions**: your lock, what it is worth now, the outcome table, the auto-roll switch.
+6. **Market**: pick a series and buy UP or DOWN, or see recently settled series.
+7. **Proof**: open a settled series and let your browser recompute the payout from Solana.
+8. **Vault**: deposit tUSDC and see the share price, idle USDC and active series.
+
+## Built before and during the hackathon
+
+The Dev3pack Global Hackathon kicked off on 27 November 2026 at 22:00 WIB and closes on 29 November. Building earlier is allowed when the README says what was built before and what during. Dates come from the commit history and [docs/progress.md](docs/progress.md).
+
+| Before the kickoff (18 to 27 November, 150 commits) | During the hackathon (from the kickoff, 145 commits so far) |
+|---|---|
+| Project docs, spec and decisions | **Bill Lock**: `open_lock`, `close_lock`, lock escrow, sizing from a bill |
+| Toolchain, verifiable builds, devnet keypairs | **Bill proxy** for Vast.ai and RunPod (stateless, read-only keys) and the bill parsers, tested with a real Vast.ai bill |
+| **M1 index**: three reporters, quorum, raw file archive in Supabase, median per class, live since 18 November | **Revenue Lock**: earnings proxy and parsers, Nosana job history |
+| **M2 claim market**: series, mint and merge, pool, settlement from running sums, crank on `pg_cron` | **Vault** checks and tests |
+| Vault program code, faucet program, tUSDC mint | **Auto-roll** (`roll_lock`) with a price cap, and `verifySettlement` in the SDK |
+| SDK readers and pool math | **The whole web app**: landing, Index, Market, Bill Lock, Revenue Lock, Vault, Positions, Proof, Faucet |
+| Web app scaffold only (Next.js, wallet) | Deep review of M3 to M6, deploys, the demo video |
+
+## Limits
+
+- **Devnet and test USDC only.** No real funds, no mainnet deploy.
+- **Our own reporters.** The three reporters are run by the team. Every report is checkable against public raw files, but mainnet needs outside reporters with a bond or proofs.
+- **No user pilots yet.** Nobody outside the team has locked a real bill. That is next.
+- **The RTX 4090 index moves little.** RunPod and Nosana post prices that change rarely, so several RTX 4090 series settled near the middle. The H100 class settles with a moving value.
+- **Your rate is not the index.** A lock follows the index, not your exact rate. The app shows how far your rate is from it.
+- **Front-running costs.** Someone who sees a provider price before the on-chain update can trade ahead of it. Bands are set wide to keep this small.
+- **Upgradeable program, hot admin key** on devnet. The raw file archive is controlled by the team: files cannot change without breaking their on-chain hash, but they can be deleted (raw files older than 20 days are pruned, their hashes stay on-chain).
+- **tUSDC has no token metadata**, so wallets show it as an unknown token.
+- **Not audited, not legal advice, not licensed.** Clamp is a hackathon project.
+
+The full list with severities is in [docs/progress.md](docs/progress.md) under "Known issues and limits".
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| Programs | Rust, Anchor 1.2.2, SPL Token, LiteSVM tests, `solana-verify` |
+| SDK | TypeScript, `@coral-xyz/anchor`, `@solana/web3.js`, Vitest |
+| Backend | Node.js, TypeScript, Vercel functions, GitHub Actions and Netlify reporters |
+| Data | Supabase: Postgres tables for index history, `pg_cron` for the 15 minute tick, the `raw` storage bucket for the reporters' raw files |
+| Web app | Next.js, React, Tailwind, Solana wallet adapter (Wallet Standard) |
+| Providers | Vast.ai, RunPod, Akash, Nosana |
+
+## Getting started
+
+Requirements: Node.js 24, pnpm, Rust, Solana CLI and Anchor 1.2.2, Docker (for verifiable builds).
+
+```bash
+pnpm install
+
+# programs: build, IDL and types, tests
+anchor build
+cargo test
+pnpm idl:sync          # copy the IDL and types into the SDK
+
+# SDK
+pnpm build:sdk
+pnpm test:sdk
+
+# backend tests
+pnpm --filter @clamp/backend test
+
+# web app against devnet (no env needed, the defaults point at devnet and the live backend)
+cd web && pnpm dev     # http://localhost:3000
+```
+
+Devnet CLI for every flow, with a local keypair:
+
+```bash
+pnpm --filter @clamp/backend faucet-claim <keypair file>          # 1,000 tUSDC
+pnpm --filter @clamp/backend series show 1 1 0                     # a series
+pnpm --filter @clamp/backend series locks                          # locks of a wallet
+pnpm --filter @clamp/backend series vault                          # vault NAV and share price
+pnpm --filter @clamp/backend verify <signature>                    # check an index report
+```
+
+Environment variable names are in [`.env.example`](.env.example) (names only, never values). All commands are in [docs/build-and-deploy.md](docs/build-and-deploy.md).
+
+## Repository structure
+
+```
+clamp/
+├── programs/
+│   ├── clamp/        Index, series, pool, vault and locks (Anchor)
+│   └── test-usdc/    Devnet faucet for tUSDC
+├── packages/sdk/     @clamp/sdk: IDL, PDAs, readers, pool math, bill parsers, settlement proof
+├── backend/          Reporter, crank, bill and earnings proxy, devnet CLI
+├── supabase/         Migrations: index history, pg_cron tick, raw file bucket
+├── web/              Next.js web app
+├── scripts/          Reporter packaging, dash check
+└── docs/             Spec, architecture, plan, progress, decisions, research
+```
+
+The most useful docs:
+
+- [product-spec.md](docs/product-spec.md): mechanics, formulas and parameters.
+- [architecture.md](docs/architecture.md): programs, index and oracle, backend, web app, security model.
+- [progress.md](docs/progress.md): status, reviews, known issues and every deployment.
+- [decisions.md](docs/decisions.md): why things are the way they are.
+
+## Roadmap
+
+- [x] Clamp Index live on devnet with three reporters (18 November 2026)
+- [x] Claim market, pool, vault and on-chain settlement
+- [x] Bill Lock from a real Vast.ai bill, Revenue Lock, auto-roll
+- [x] Browser proof of every settlement
+- [ ] Pilots with renters and GPU owners
+- [ ] Outside reporters with a bond, or zkTLS proofs of provider prices
+- [ ] More GPU classes and providers
+- [ ] Timelock or frozen program, external audit, then mainnet
+
+## Team
+
+Two students at Universitas Gadjah Mada, Indonesia.
+
+| Person | Role |
+|---|---|
+| AG | Web app and design |
+| Wangsit | Smart contracts, SDK and backend |
+
+## Tools used
+
+Claude Code for code, tests and docs; ElevenLabs for the demo video voice; Remotion and Playwright for the demo video.
+
+## License and disclaimer
+
+Released under the [MIT License](LICENSE).
+
+Clamp is experimental, runs on devnet with test tokens, and is not audited. Nothing here is financial advice.
