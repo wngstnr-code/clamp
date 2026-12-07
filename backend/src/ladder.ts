@@ -14,12 +14,14 @@ import {
   listSeries,
   MUSDC_FAUCET_URL,
   MUSDC_MINT,
+  type LadderMarket,
   pmAmmClient,
+  resolutionFor,
   seedPriceBps,
   seriesProjectedAvg,
   type SeriesView,
 } from "@clamp/sdk";
-import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { ComputeBudgetProgram, type Connection, type Keypair } from "@solana/web3.js";
 
 import type { Store } from "./store.js";
@@ -45,6 +47,18 @@ export function planLadder(s: Pick<SeriesView, "center" | "startTs" | "closeTs" 
   return ladderStrikes(s.center)
     .filter((k) => !existing.includes(k))
     .map((k) => ({ strike: k, name: ladderMarketName(s.expiryTs, k), seedBps: seedPriceBps(base, k, sigma) }));
+}
+
+/**
+ * The ladder markets to wind down at `now` (W4): trading ended and the series of their day is settled. Each
+ * gets the side its settled average gives (spec 16); resolved ones stay listed until the worker's liquidity
+ * and tokens are out, which `resolveStep` checks on-chain.
+ */
+export function planResolve(markets: LadderMarket[], settledAvg: Map<string, bigint>, now: number): { m: LadderMarket; side: "yes" | "no"; avg: bigint }[] {
+  return markets.flatMap((m) => {
+    const avg = settledAvg.get(m.date);
+    return now >= m.endTs && avg !== undefined ? [{ m, side: resolutionFor(avg, m.strike), avg }] : [];
+  });
 }
 
 async function musdcBalance(connection: Connection, owner: Keypair): Promise<bigint> {
@@ -73,14 +87,18 @@ export async function ladderStep(connection: Connection, worker: Keypair, store:
   };
   try {
     const now = Math.floor(Date.now() / 1000);
-    const series = (await listSeries(connection, { classId: CLASS_H100, kind: KIND_DAILY }))
-      .filter((s) => !s.settled && s.startTs <= now && now < s.closeTs)
-      .sort((a, b) => a.closeTs - b.closeTs)[0];
+    const all = await listSeries(connection, { classId: CLASS_H100, kind: KIND_DAILY });
+    const markets = await listLadderMarkets(connection, worker.publicKey);
+    // First wind down settled days: the mUSDC that comes back seeds the next ladder.
+    // A failed read here must not stop today's ladder from being created.
+    await resolveStep(connection, worker, all, markets, now, log).catch((e) => log({ action: "resolve", ok: false, detail: (e as Error).message.slice(0, 300) }));
+
+    const series = all.filter((s) => !s.settled && s.startTs <= now && now < s.closeTs).sort((a, b) => a.closeTs - b.closeTs)[0];
     const index = await getIndex(connection, CLASS_H100);
     if (!series || !index) return results;
 
     const date = new Date(series.expiryTs * 1000).toISOString().slice(0, 10);
-    const existing = (await listLadderMarkets(connection, worker.publicKey)).filter((m) => m.date === date).map((m) => m.strike);
+    const existing = markets.filter((m) => m.date === date).map((m) => m.strike);
     const plan = planLadder(series, seriesProjectedAvg(series, index, now), existing, now);
     if (plan.length === 0) return results;
 
@@ -128,4 +146,50 @@ export async function ladderStep(connection: Connection, worker: Keypair, store:
     await log({ action: "plan", ok: false, detail: (e as Error).message.slice(0, 300) });
   }
   return results;
+}
+
+/**
+ * Step part (W4): resolve each ladder market of a settled day with the side its settled average gives, then
+ * withdraw the worker's liquidity and redeem the worker's tokens, so the seed mUSDC comes back. Every part is
+ * skipped when already done, so a failed part is simply retried on the next tick.
+ */
+async function resolveStep(
+  connection: Connection,
+  worker: Keypair,
+  series: SeriesView[],
+  markets: LadderMarket[],
+  now: number,
+  log: (r: StepResult) => Promise<void>,
+): Promise<void> {
+  const settled = new Map(series.filter((s) => s.settled).map((s) => [new Date(s.expiryTs * 1000).toISOString().slice(0, 10), s.avg]));
+  const todo = planResolve(markets, settled, now);
+  if (todo.length === 0) return;
+  const client = await pmAmmClient(connection, new KeypairWallet(worker));
+  const held = new Map<string, bigint>();
+  for (const a of (await connection.getParsedTokenAccountsByOwner(worker.publicKey, { programId: TOKEN_PROGRAM_ID })).value) {
+    const info = a.account.data.parsed.info as { mint: string; tokenAmount: { amount: string } };
+    held.set(info.mint, (held.get(info.mint) ?? 0n) + BigInt(info.tokenAmount.amount));
+  }
+  for (const { m, side, avg } of todo) {
+    const tag = `${m.date}:${m.strike}`;
+    const run = async (action: string, detail: string, send: () => Promise<string>) => {
+      try {
+        await log({ action: `${action}:${tag}`, ok: true, detail, signature: await send() });
+        return true;
+      } catch (e) {
+        await log({ action: `${action}:${tag}`, ok: false, detail: (e as Error).message.slice(0, 300) });
+        return false;
+      }
+    };
+    if (!m.resolved && !(await run("resolve", `${side.toUpperCase()}, settled average ${avg} vs strike ${m.strike}, ${m.address.toBase58()}`, () => client.send.resolveMarket(m.address, side))))
+      continue;
+    // ponytail: one LP read per past market per tick, fine for a few dozen markets; skip old days if it grows.
+    const lp = await client.fetchLpPosition(m.address, worker.publicKey);
+    let tokens = (held.get(m.yesMint.toBase58()) ?? 0n) + (held.get(m.noMint.toBase58()) ?? 0n);
+    if (lp && !lp.shares.isZero()) {
+      if (!(await run("withdraw", `${lp.shares.toString()} LP shares`, () => client.send.withdrawLiquidity(m.address, lp.shares)))) continue;
+      tokens = 1n; // the withdraw paid out YES and NO tokens
+    }
+    if (tokens > 0n) await run("reclaim", "worker YES and NO redeemed for mUSDC", () => client.send.claimWinnings(m.address));
+  }
 }
