@@ -27,7 +27,7 @@ Update this file at the end of every session and after every milestone. Newest e
 
 Updated 2026-11-27 late. Code of M3 to M6 is done, deployed and pushed; M0 to M2 were built before the hackathon (history in the session log).
 
-Perps hackathon, 2026-12-07: **W1 (#7) and W2 (#8) done by AG in Wangsit's area** (AG asked for it in chat). Wangsit: please review. W1: ladder numbers in `product-spec.md` section 16 (5 strikes half a sigma apart around the series center, sigma 1.65% of the center from 15 settled H100 daily series, seed `Phi`, 200 mUSDC per market, end at `close_ts`), `architecture.md` section 6, D-064 row. D-064 itself is still proposed: Wangsit's yes is open. W2: `packages/sdk/src/pm-amm.ts` with 17 tests in `test/pm-amm.test.ts`, `@pm-amm/sdk` 0.2.0 added to the SDK; read on devnet once (`listLadderMarkets` with the authority filter answers, the mainnet RPC is refused). No database table: markets are found on-chain by name and authority. Next for Wangsit: W3 (#9), the worker creates and resolves the ladder with these helpers.
+Perps hackathon, 2026-12-07: **W1 (#7) and W2 (#8) done by AG in Wangsit's area** (AG asked for it in chat). Wangsit: please review. W1: ladder numbers in `product-spec.md` section 16 (5 strikes half a sigma apart around the series center, sigma 1.65% of the center from 15 settled H100 daily series, seed `Phi`, 200 mUSDC per market, end at `close_ts`), `architecture.md` section 6, D-064 row. D-064 itself is still proposed: Wangsit's yes is open. W2: `packages/sdk/src/pm-amm.ts` with 17 tests in `test/pm-amm.test.ts`, `@pm-amm/sdk` 0.2.0 added to the SDK; read on devnet once (`listLadderMarkets` with the authority filter answers, the mainnet RPC is refused). No database table: markets are found on-chain by name and authority. W3 (#9) code done by AG on 2026-12-07: `backend/src/ladder.ts` (`planLadder`, `ladderStep`), run in every tick after the crank and alone with `pnpm --filter @clamp/backend ladder`; 4 tests in `test/ladder-plan.test.ts`; SDK gained `seriesProjectedAvg` and a signing `pmAmmClient(connection, wallet)`. **Not run on devnet yet**: this laptop has no worker key, the devnet RPC airdrop is closed, and the pm-AMM faucet answered "daily cap, try again in 9 h" (2026-12-07 ~17:30 WIB). The worker holds 1.69 SOL and 0 mUSDC. Next: after a push to `main` the deployed tick runs the step by itself and claims mUSDC once the faucet opens; or Wangsit runs `pnpm --filter @clamp/backend ladder` with the worker key. Then W4 (resolve).
 
 1. Real tests, in one batch (Wangsit's choice: code first): the Vast.ai bill with a read-only key (A6), then a lock sized from it opened and closed on devnet (M3 done-when); a Runpod read-only key (A8); host earnings: not testable (A18), the owner types the hours; one auto-roll lock rolled by the tick on devnet (M6 done-when).
 2. M7: README (written last, with the before and during sections), verify from a clean clone, final deep review.
@@ -217,6 +217,8 @@ Checked: `anchor build`, 89 Rust tests, 74 SDK tests, 23 backend tests, clippy, 
 
 ## Known issues and limits
 
+- **medium** (2026-12-07): ladder liquidity and user mUSDC come only from the pm-AMM team's devnet faucet, which has a shared daily cap ("daily cap, try again in 9 h" seen at ~17:30 WIB). If it stays capped, no ladder and no trades. Mitigation: claim early each day; ask the pm-AMM team for a larger allowance for the worker.
+
 
 | Issue                                                                                                                                                                                      | Severity | Note                                                                                                                                                                                                                                                       |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -272,6 +274,10 @@ Checked: `anchor build`, 89 Rust tests, 74 SDK tests, 23 backend tests, clippy, 
 Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it must be public before the deadline).
 
 ## Session log
+
+### 2026-12-07 17:40 WIB, W3 code (AG, in Wangsit's area)
+
+- Ladder step in the worker tick, tested by unit tests only. The live run is blocked by the missing worker key on this laptop and by the pm-AMM faucet daily cap. Risk: the faucet cap is shared by every pm-AMM user, so liquidity and user mUSDC both depend on it (Known issues).
 
 ### 2026-12-07 17:10 WIB, A1 to A3 of the perps plan (AG)
 
