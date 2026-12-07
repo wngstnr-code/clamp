@@ -41,11 +41,11 @@ describe("stats summary", () => {
   it("counts outside wallets only, the worker and TEAM_WALLETS never", () => {
     const team = teamWallets(" teamA , teamB");
     expect(team.has(creator)).toBe(true);
-    const s = summarize([t("x", 10_000_000n), t("x", 5_000_000n), t("y", 1_000_000n), t("teamA", 99_000_000n), t(creator, 1n)], 5, team);
-    expect(s).toMatchObject({ markets: 5, trades: 3, wallets: 2, volumeMusdc: 16, feesMusdc: 0.32, excludedWallets: 3 });
+    const s = summarize([t("x", 10_000_000n), t("x", 5_000_000n), t("y", 1_000_000n), t("teamA", 99_000_000n), t(creator, 1n)], { total: 5, resolved: 2 }, team);
+    expect(s).toMatchObject({ markets: 5, marketsResolved: 2, trades: 3, wallets: 2, volumeMusdc: 16, feesMusdc: 0.32, excludedWallets: 3 });
   });
 
   it("answers zeros, not invented numbers, when nobody traded", () => {
-    expect(summarize([], 0, teamWallets(undefined))).toMatchObject({ trades: 0, wallets: 0, volumeMusdc: 0, firstTradeAt: null });
+    expect(summarize([], { total: 0, resolved: 0 }, teamWallets(undefined))).toMatchObject({ trades: 0, wallets: 0, volumeMusdc: 0, firstTradeAt: null });
   });
 });

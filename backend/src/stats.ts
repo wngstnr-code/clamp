@@ -16,6 +16,8 @@ export interface Trade {
 
 export interface Stats {
   markets: number;
+  /** Ladder markets already resolved from a settled series. */
+  marketsResolved: number;
   trades: number;
   wallets: number;
   volumeMusdc: number;
@@ -51,13 +53,14 @@ export function tradeFromTx(signature: string, tx: ParsedTransactionWithMeta | n
 }
 
 /** Totals over the trades of outside wallets. */
-export function summarize(trades: Trade[], markets: number, team: Set<string>): Stats {
+export function summarize(trades: Trade[], markets: { total: number; resolved: number }, team: Set<string>): Stats {
   const outside = trades.filter((t) => !team.has(t.trader));
   const ts = outside.map((t) => t.ts).filter((t) => t > 0);
   const iso = (t: number) => new Date(t * 1000).toISOString();
   const sum = (f: (t: Trade) => bigint) => Number(outside.reduce((a, t) => a + f(t), 0n)) / 1e6;
   return {
-    markets,
+    markets: markets.total,
+    marketsResolved: markets.resolved,
     trades: outside.length,
     wallets: new Set(outside.map((t) => t.trader)).size,
     volumeMusdc: sum((t) => t.volume),
@@ -73,7 +76,7 @@ export function summarize(trades: Trade[], markets: number, team: Set<string>): 
 const seen = new Map<string, Trade | null>();
 
 /** Every trade on the worker's ladder markets. Fetched one by one: the public devnet RPC rate limits batches. */
-export async function ladderTrades(connection: Connection): Promise<{ markets: number; trades: Trade[] }> {
+export async function ladderTrades(connection: Connection): Promise<{ markets: { total: number; resolved: number }; trades: Trade[] }> {
   const markets = await listLadderMarkets(connection, LADDER_AUTHORITY);
   const creator = LADDER_AUTHORITY.toBase58();
   const trades: Trade[] = [];
@@ -90,7 +93,7 @@ export async function ladderTrades(connection: Connection): Promise<{ markets: n
       if (t) trades.push(t);
     }
   }
-  return { markets: markets.length, trades };
+  return { markets: { total: markets.length, resolved: markets.filter((m) => m.resolved).length }, trades };
 }
 
 /** Team wallets from `TEAM_WALLETS` (comma separated public keys), plus the worker. */
