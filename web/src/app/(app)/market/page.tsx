@@ -102,6 +102,10 @@ export default async function MarketPage({ searchParams }: Props) {
           <p className="text-[17px] leading-normal text-ink-2 md:text-[19px]">
             Buy the side you need, or mint a pair for 1 tUSDC. Every series is fully backed and settles on-chain.
           </p>
+          <Link href="/markets" className="flex w-fit items-center gap-1.5 text-[15px] font-semibold text-brand hover:text-brand-deep">
+            New: Yes or No on today&apos;s H100 price
+            <Icon name="arrow-right" className="size-4" />
+          </Link>
         </div>
         <div className="flex flex-wrap gap-3">
           <Pills

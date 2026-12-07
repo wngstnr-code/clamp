@@ -64,7 +64,8 @@ export function AppNav() {
   const links = LINKS.map(([label, href]) => {
     // Lock covers both /lock/bill and /lock/revenue.
     const base = href.startsWith("/lock") ? "/lock" : href;
-    const active = path === base || path.startsWith(`${base}/`);
+    // Market also covers the price markets page at /markets.
+    const active = path === base || path.startsWith(`${base}/`) || (base === "/market" && path === "/markets");
     return (
       <Link
         key={label}
