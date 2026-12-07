@@ -5,6 +5,7 @@ import { Hero } from "@/components/landing/hero";
 import { PickYourSide } from "@/components/landing/pick-your-side";
 import { SmoothScroll } from "@/components/landing/smooth-scroll";
 import { Story } from "@/components/landing/story";
+import { readTraction, Traction } from "@/components/landing/traction";
 import { CLASS, readIndex } from "@/lib/live-index";
 import { readLatestUpdate } from "@/lib/live-sources";
 
@@ -12,10 +13,11 @@ import { readLatestUpdate } from "@/lib/live-sources";
 export const revalidate = 60;
 
 export default async function Landing() {
-  const [rtx, h100, h100Update] = await Promise.all([
+  const [rtx, h100, h100Update, traction] = await Promise.all([
     readIndex(CLASS.rtx4090),
     readIndex(CLASS.h100),
     readLatestUpdate(CLASS.h100),
+    readTraction(),
   ]);
   return (
     <main>
@@ -24,6 +26,7 @@ export default async function Landing() {
       <PickYourSide />
       <Story />
       <FourProviders rtx={rtx} h100={h100} update={h100Update} />
+      <Traction stats={traction} />
       <Demo />
       <Footer />
     </main>
