@@ -34,6 +34,8 @@ Updated 2026-11-27 late. Code of M3 to M6 is done, deployed and pushed; M0 to M2
 
 ### AG (web app)
 
+Perps hackathon, 2026-12-07: A5 (#18) designed in `clamp.pen`, new section "12 · Price markets": `Markets · H100 ladder` (desktop), `Markets · Phone`, `Index · H100 with forecast`, `Positions · With price markets`, `Landing · Traction`, `Markets · States`. Numbers in the frames are layout samples only. A1 (#14) partly done on 2026-12-07: page `/markets` with the real H100 daily series stats (index now, average so far, close time), an honest "No markets open yet" ladder state, the renter and owner cards, and a working mUSDC faucet card (pm-AMM devnet faucet, mUSDC balance live). Link from `/market`, nav shows Market as active. `web/src/lib/pm-amm.ts` holds the devnet mUSDC mint until W2 moves it into the SDK. Not done: ladder rows, trade panel, forecast stat (need W2 #8 and live markets from W3 #9). Not tested: a faucet claim from a real browser wallet.
+
 Updated 2026-11-29 00:56 WIB. Issue #3 done, lock pages follow pen.dev, own wallet modal, index charts as step lines (session log). Next, in order:
 
 1. ~~Deploy `web/` on Vercel~~ done by Wangsit: https://clampgpu.vercel.app (project `clamp-web`, root `web`, deploys from `main`). It has only the two Supabase env vars, so the RPC is the public devnet one (rate limited) and the backend URL uses the code's default. Add `NEXT_PUBLIC_SOLANA_RPC_URL` there if pages hit 429 errors.
