@@ -111,6 +111,12 @@ export async function currentSeries(connection: Connection, classId: number, kin
  */
 export function seriesFairValue(s: SeriesView, index: IndexView, now: number): bigint {
   if (s.settled) return s.upValue;
+  return bandValuePpm(seriesProjectedAvg(s, index, now), s.lower, s.upper);
+}
+
+/** Projected period average at `now` (spec 8.1): the average so far, the last index price for the rest. */
+export function seriesProjectedAvg(s: SeriesView, index: IndexView, now: number): bigint {
+  if (s.settled) return s.avg;
   let at = Math.min(now, s.expiryTs);
   if (at < index.lastTs) at = index.lastTs;
   const counted = BigInt(Math.min(at - index.lastTs, MAX_GAP));
@@ -119,8 +125,7 @@ export function seriesFairValue(s: SeriesView, index: IndexView, now: number): b
   const countedPrice = cumPrice > s.startCumPrice ? cumPrice - s.startCumPrice : 0n;
   const countedSecs = cumValid > s.startCumValid ? cumValid - s.startCumValid : 0n;
   const remaining = BigInt(Math.max(s.expiryTs - now, 0));
-  const avg = projectedAvg(countedPrice, countedSecs, index.lastPrice, remaining) ?? s.startIndex;
-  return bandValuePpm(avg, s.lower, s.upper);
+  return projectedAvg(countedPrice, countedSecs, index.lastPrice, remaining) ?? s.startIndex;
 }
 
 /** The pool a trade at `now` would use: re-centered when the index has a newer update (spec 8.2). */

@@ -2,6 +2,7 @@
 // $X?" markets on the H100 daily series. Ladder math is pure; readers use @pm-amm/sdk read-only.
 
 import { PmAmmClient, SWAP_FEE_BPS, decodeName, type MarketAccount } from "@pm-amm/sdk";
+import { AnchorProvider, type Wallet } from "@anchor-lang/core";
 import { capitalPhi, estimateSwapOutput, i80f48ToNumber, phi, priceFromReserves } from "@pm-amm/sdk/math";
 import { type Connection, PublicKey } from "@solana/web3.js";
 
@@ -164,10 +165,15 @@ export function ladderMarketView(address: PublicKey, m: MarketAccount): LadderMa
   };
 }
 
-/** Read-only pm-AMM client. Refuses any cluster but devnet, where the program would hold real USDC. */
-export async function pmAmmClient(connection: Connection): Promise<PmAmmClient> {
+/**
+ * pm-AMM client, read-only, or signing with `wallet` (the worker). Refuses any cluster but devnet, where
+ * the program would hold real USDC.
+ */
+export async function pmAmmClient(connection: Connection, wallet?: Wallet): Promise<PmAmmClient> {
   if ((await connection.getGenesisHash()) !== DEVNET_GENESIS_HASH) throw new Error("pm-AMM markets run on devnet only");
-  return PmAmmClient.readOnly(connection, PM_AMM_PROGRAM_ID, MUSDC_MINT);
+  if (!wallet) return PmAmmClient.readOnly(connection, PM_AMM_PROGRAM_ID, MUSDC_MINT);
+  const provider = new AnchorProvider(connection, wallet, { commitment: "confirmed" });
+  return PmAmmClient.fromProvider(provider, PM_AMM_PROGRAM_ID, MUSDC_MINT);
 }
 
 /** Ladder markets created by `authority` (the Clamp worker), sorted by day then strike. Others' markets never count. */
