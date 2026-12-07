@@ -1,11 +1,78 @@
-import { PublicKey } from "@solana/web3.js";
-
-// The pm-AMM test token on devnet (6 decimals). The same pm-AMM program holds real USDC on mainnet,
-// so the app only ever uses this devnet mint. Moves into packages/sdk with the pm-amm module (W2, #8).
-export const MUSDC_MINT = new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ");
-
-/** The pm-AMM team's devnet faucet: 1,000 mUSDC per wallet per hour. Answers cross-origin. */
-export const MUSDC_FAUCET_URL = "https://pm-amm-devnet.vercel.app/api/faucet";
+import { type LadderMarket, MUSDC_MINT, PROTOCOL_DAO, pmAmmClient } from "@clamp/sdk";
+import type { AnchorWallet } from "@solana/wallet-adapter-react";
+import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { ComputeBudgetProgram, type Connection, type PublicKey, Transaction, type TransactionInstruction } from "@solana/web3.js";
 
 /** Their error texts may contain a long dash, which our UI text never uses. */
 export const plainError = (s: string) => s.replace(/\s*[\u2013\u2014]\s*/g, ", ");
+
+/** Raw mUSDC, YES and NO balances of a wallet in a ladder market (6 decimals); a missing account is 0. */
+export async function ladderBalances(connection: Connection, m: LadderMarket, owner: PublicKey) {
+  const read = (mint: PublicKey) =>
+    connection.getTokenAccountBalance(getAssociatedTokenAddressSync(mint, owner), "confirmed").then(
+      (b) => BigInt(b.value.amount),
+      () => 0n,
+    );
+  const [musdc, yes, no] = await Promise.all([read(MUSDC_MINT), read(m.yesMint), read(m.noMint)]);
+  return { musdc, yes, no };
+}
+
+async function send(connection: Connection, wallet: AnchorWallet, ixs: TransactionInstruction[]) {
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+  const tx = new Transaction({ feePayer: wallet.publicKey, blockhash, lastValidBlockHeight }).add(
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
+    ...ixs,
+  );
+  const sig = await connection.sendRawTransaction((await wallet.signTransaction(tx)).serialize());
+  const res = await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
+  if (res.value.err) throw new Error(`transaction ${sig} failed on-chain`);
+  return sig;
+}
+
+/** Creates a token account when it is missing (idempotent), paid by the wallet. */
+const ataIx = (payer: PublicKey, mint: PublicKey, owner: PublicKey) =>
+  createAssociatedTokenAccountIdempotentInstruction(payer, getAssociatedTokenAddressSync(mint, owner, true), owner, mint);
+
+/**
+ * Buy (mUSDC in) or sell (shares in) one side of a ladder market, raw amounts. The pm-AMM `swap` needs the
+ * wallet's mUSDC, YES and NO accounts and both fee accounts (market creator and protocol DAO) to exist.
+ */
+export async function ladderSwap(
+  connection: Connection,
+  wallet: AnchorWallet,
+  m: LadderMarket,
+  buy: boolean,
+  side: "yes" | "no",
+  amountIn: bigint,
+  minOut: bigint,
+) {
+  const client = await pmAmmClient(connection);
+  const me = wallet.publicKey;
+  const ix = await client.ix.swap({
+    signer: me,
+    market: m.address,
+    direction: buy ? (side === "yes" ? "usdcToYes" : "usdcToNo") : side === "yes" ? "yesToUsdc" : "noToUsdc",
+    amountIn,
+    minOutput: minOut,
+    creatorAuthority: m.authority,
+    collateralMint: MUSDC_MINT,
+  });
+  const accounts = [ataIx(me, MUSDC_MINT, me), ataIx(me, m.yesMint, me), ataIx(me, m.noMint, me), ataIx(me, MUSDC_MINT, m.authority), ataIx(me, MUSDC_MINT, PROTOCOL_DAO)];
+  return send(connection, wallet, [...accounts, ix]);
+}
+
+/** Claim a resolved market: each winning share pays 1 mUSDC. */
+export async function claimLadder(connection: Connection, wallet: AnchorWallet, m: LadderMarket) {
+  const client = await pmAmmClient(connection);
+  const ix = await client.ix.claimWinnings({ signer: wallet.publicKey, market: m.address, collateralMint: MUSDC_MINT });
+  return send(connection, wallet, [ataIx(wallet.publicKey, MUSDC_MINT, wallet.publicKey), ix]);
+}
+
+/** Turns a wallet or program error into one plain sentence. */
+export function plainTxError(e: unknown) {
+  const msg = plainError(e instanceof Error ? e.message : String(e));
+  if (/reject|denied|cancel/i.test(msg)) return "You cancelled the transaction in your wallet.";
+  if (/slippage|min.?out/i.test(msg)) return "The price moved before your trade landed. Nothing was spent. Try again.";
+  if (/insufficient/i.test(msg)) return "Not enough balance for this, including the network fee in SOL.";
+  return `The transaction failed: ${msg.slice(0, 160)}`;
+}

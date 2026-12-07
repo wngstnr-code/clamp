@@ -1,11 +1,12 @@
 "use client";
 
+import { MUSDC_FAUCET_URL, MUSDC_MINT } from "@clamp/sdk";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { useEffect, useState } from "react";
 import { amount2 } from "@/lib/market";
-import { MUSDC_FAUCET_URL, MUSDC_MINT, plainError } from "@/lib/pm-amm";
+import { plainError } from "@/lib/pm-amm";
 import { Icon } from "./icon";
 
 /** The small faucet card of the price markets page (12 · Price markets): mUSDC balance and a claim through the pm-AMM faucet. */
