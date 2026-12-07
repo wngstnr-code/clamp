@@ -140,6 +140,37 @@ flowchart LR
     ADMIN -. cannot move collateral<br/>or change a live series .-> SER
 ```
 
+### Price markets on the pm-AMM
+
+Each H100 daily series also gets five Yes or No markets on the external pm-AMM program (a dynamic prediction market AMM): "Will the H100 average of this day end above $X?". Their prices turn into a forecast of the day's average, shown next to the live index. Rules in [product-spec.md section 16](docs/product-spec.md), code in [`packages/sdk/src/pm-amm.ts`](packages/sdk/src/pm-amm.ts) and [`backend/src/ladder.ts`](backend/src/ladder.ts).
+
+```mermaid
+sequenceDiagram
+    participant K as Worker tick (every 15 min)
+    participant C as Program clamp
+    participant P as pm-AMM program
+    actor T as Trader
+
+    K->>C: create the H100 daily series (crank)
+    K->>P: 5 x initialize_market + deposit 200 mUSDC<br/>strikes = center +- 1 and 2 half sigmas, seed = Phi
+    T->>P: swap mUSDC for Yes or No (2% pm-AMM fee)
+    Note over P: trading ends at the series close_ts
+    K->>C: settle_series (average from on-chain running sums)
+    K->>P: resolve_market: Yes only if avg > strike
+    K->>P: withdraw liquidity, redeem, mUSDC seeds the next ladder
+    T->>P: claim_winnings
+```
+
+| Piece | How |
+|---|---|
+| Strikes | Series center rounded to the cent, plus -2 to +2 steps of half a sigma. Sigma = 1.65% of the center: the RMS error of 15 settled H100 daily averages against their center. |
+| Seed price | `Phi((projected average - strike) / sigma_left)`, clamped to 1% to 99%, with `sigma_left` shrinking with the square root of the time left. |
+| Forecast | Yes prices give `P(avg > k)`. A running minimum keeps it falling in `k`; the differences are the bucket chances, and their midpoints give the expected average. |
+| Finding markets | No database: markets are read on-chain with a memcmp filter on the worker key as authority, and parsed from their name. |
+| Quotes | Buy through the pm-AMM SDK estimate; sell from the exact curve `y - x = L u`, both after the 2% fee. The app accepts 3% less than the estimate. |
+| Traction | `GET https://clamp-backend.vercel.app/stats`: trades, wallets, volume and fees on these markets, read from chain data, team wallets left out. |
+| Trust | The settlement average is computed by the Clamp program and anyone can recompute it. The resolve itself is signed by the worker key, the market authority: one honest step that is not trustless yet. |
+
 ## Security and trust
 
 | | Status |
@@ -150,7 +181,7 @@ flowchart LR
 | Settlement | Computed on-chain from the index running sums. Gaps longer than two hours do not count, so a dead oracle cannot fill a period with an old price. 18 of 18 settled series match a browser recomputation (29 November 2026). |
 | Source verification | Verifiable build. The deployed program hash matches the repo (command below). |
 | Upgradeability | The program is upgradeable on devnet, with the deployer as upgrade authority. Mainnet needs a timelock or a frozen program. |
-| Testing | 111 Rust tests (unit and LiteSVM), 120 SDK tests, 47 backend tests. |
+| Testing | 111 Rust tests (unit and LiteSVM), 137 SDK tests, 59 backend tests. |
 | External audit | **Not done** |
 
 ### Verify the deployed program
@@ -176,6 +207,8 @@ Expected: `Program hash matches`, hash `6e926b1c9137cda843318d967a68bd19fb5119c3
 | tUSDC mint (6 decimals, minted only by the faucet) | [`7Cy32ram7nmVKVzty5Bw1Px3t9Dp2cTjXC1PmbEJdt4L`](https://explorer.solana.com/address/7Cy32ram7nmVKVzty5Bw1Px3t9Dp2cTjXC1PmbEJdt4L?cluster=devnet) |
 | Vault | [`8bCLgMS6Uj2y43dzBzHMxSZwMbg3xYzjpbDwJJif95LS`](https://explorer.solana.com/address/8bCLgMS6Uj2y43dzBzHMxSZwMbg3xYzjpbDwJJif95LS?cluster=devnet) |
 | Config | [`7yFBESGPYcdomHUBCwgE33im7fGYdu4GqPCzoDLqKZk2`](https://explorer.solana.com/address/7yFBESGPYcdomHUBCwgE33im7fGYdu4GqPCzoDLqKZk2?cluster=devnet) |
+| pm-AMM program (external, price markets) | [`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`](https://explorer.solana.com/address/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y?cluster=devnet) |
+| mUSDC mint (pm-AMM test collateral) | [`3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ`](https://explorer.solana.com/address/3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ?cluster=devnet) |
 | Web app | https://clampgpu.vercel.app |
 | Backend (reporter, crank, bill proxy) | https://clamp-backend.vercel.app |
 
@@ -224,6 +257,7 @@ Watch the [demo video](https://youtu.be/PhKu4WqLRS8) (1:37, real devnet state), 
 6. **Market**: pick a series and buy UP or DOWN, or see recently settled series.
 7. **Proof**: open a settled series and let your browser recompute the payout from Solana.
 8. **Vault**: deposit tUSDC and see the share price, idle USDC and active series.
+9. **Price markets** (`/markets`): claim test mUSDC, buy Yes or No on the H100 average of the day, and see the forecast on the H100 index page. Winnings are claimed from Positions after the series settles.
 
 ## Built before and during the hackathon
 
@@ -248,6 +282,7 @@ The Dev3pack Global Hackathon kicked off on 27 November 2026 at 22:00 WIB and cl
 - **Your rate is not the index.** A lock follows the index, not your exact rate. The app shows how far your rate is from it.
 - **Front-running costs.** Someone who sees a provider price before the on-chain update can trade ahead of it. Bands are set wide to keep this small.
 - **Upgradeable program, hot admin key** on devnet. The raw file archive is controlled by the team: files cannot change without breaking their on-chain hash, but they can be deleted (raw files older than 20 days are pruned, their hashes stay on-chain).
+- **Price markets are resolved by our worker key.** The average comes from the Clamp program, but the pm-AMM only accepts a resolve from the market authority, which is the worker. Seed liquidity comes from the shared pm-AMM devnet faucet, which has a daily cap.
 - **tUSDC has no token metadata**, so wallets show it as an unknown token.
 - **Not audited, not legal advice, not licensed.** Clamp is a hackathon project.
 
@@ -258,7 +293,7 @@ The full list with severities is in [docs/progress.md](docs/progress.md) under "
 | Layer | Tools |
 |---|---|
 | Programs | Rust, Anchor 1.2.2, SPL Token, LiteSVM tests, `solana-verify` |
-| SDK | TypeScript, `@coral-xyz/anchor`, `@solana/web3.js`, Vitest |
+| SDK | TypeScript, `@coral-xyz/anchor`, `@solana/web3.js`, `@pm-amm/sdk` 0.2.0 (price markets), Vitest |
 | Backend | Node.js, TypeScript, Vercel functions, GitHub Actions and Netlify reporters |
 | Data | Supabase: Postgres tables for index history, `pg_cron` for the 15 minute tick, the `raw` storage bucket for the reporters' raw files |
 | Web app | Next.js, React, Tailwind, Solana wallet adapter (Wallet Standard) |
