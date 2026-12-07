@@ -426,3 +426,25 @@ Honest limits: the upgrade authority, the admin's control of the reporter list, 
 - Deferred: an Android app for the Solana Mobile track, and a "pure cap" series (small premium, the user still gains when the price falls), which needs a longer index history to price.
 - Not doing: access for AI agents, and position limits based on proof of a bill.
 - Not in this version: a vault management fee, scaling the lock size by the ratio of the user's rate to the index, more than two GPU classes.
+
+## 16. Price markets (pm-AMM ladder, D-064, proposed)
+
+Binary markets on the external pm-AMM program: "Will the H100 average of this daily series end above $X?". One YES pays 1 mUSDC when it does, one NO pays 1 mUSDC when it does not. Numbers set in W1 on 2026-12-07 from the 15 settled H100 daily series up to that day. Code: `packages/sdk/src/pm-amm.ts`.
+
+| Rule | Value |
+|---|---|
+| Class and series | H100 (class 2), daily series only. One ladder per series. |
+| Strikes | 5: the series `center` rounded to the cent, plus `j * step` for j = -2 to 2. `step` = half a sigma of the center, rounded to the cent, at least $0.01 (about $0.02 at $2.50). |
+| Sigma | `LADDER_SIGMA_PPM` = 16,500 (1.65% of the center): the RMS error of the settled average against the series center was $0.044 at a center near $2.55 (mean -$0.007, max $0.09). Against the index at series start it was $0.086, so the center is the better base. |
+| Seed price | YES = `Phi((base - strike) / sigma_left)` in bps, clamped to 100 to 9,900. `base` = the series projected average (spec 8.1) when the ladder is created, which is the center at series start. `sigma_left = sigma * sqrt(time left / period)`. With no time left: YES 9,900 when base is above the strike, else 100. At the start the outer strikes seed near 83% and 17%. |
+| Liquidity | 200 mUSDC per market (`LADDER_LIQUIDITY_MUSDC`), 1,000 per ladder: one faucet claim per day. Rent about 0.05 SOL per market from the worker. |
+| Window | The market ends at the series `close_ts` (duration `close_ts - now`, the pm-AMM needs at least 300 s). No trading in the last hour, same as the Clamp pool. |
+| Name | `Clamp H100 <expiry day UTC, yyyy-mm-dd> avg above $<strike, 2 decimals>` (ASCII, under 64 bytes). The app and the worker find ladder markets by this name and by the worker key as market authority. Markets of any other authority never count. |
+| Resolution | After `settle_series`: YES when the settled `avg` is strictly above the strike, else NO (equal is NO). Sent by the worker key, the market authority. Anyone can check it against the series settlement. |
+| Collateral | Devnet mUSDC `3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ` (6 decimals), from the pm-AMM faucet. |
+| Fee | The pm-AMM's own 2% on the mUSDC leg: off the input on a buy, off the output on a sell. Clamp takes no fee. |
+| Devnet only | The pm-AMM program `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y` holds real USDC on mainnet. The SDK client checks the devnet genesis hash and refuses any other cluster. |
+
+Forecast: the ladder's YES prices give `P(avg > k)`. That cannot rise as `k` rises, so the SDK takes a running minimum; bucket probabilities are the differences, and the expected average uses bucket midpoints, with the two open tails at half a step beyond the outer strikes.
+
+Limits to state honestly: resolution is signed by our worker key, not by the Clamp program (W7 would move it on-chain). Prices from the SDK are estimates from the reserves at the last accrual; a simulated transaction is exact.
