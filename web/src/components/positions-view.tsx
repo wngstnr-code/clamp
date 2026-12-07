@@ -25,6 +25,7 @@ import { amount2, KIND_NAMES, micro, p4, poolPrices, ppm, seriesName } from "@/l
 import { closeLock, redeemAll, setAutoRoll, withdrawLockClaims } from "@/lib/market-tx";
 import { Button } from "./button";
 import { Icon } from "./icon";
+import { LadderPositions } from "./ladder-positions";
 import { Switch } from "./switch";
 
 type Holding = { s: SeriesView; side: 0 | 1; amount: bigint; each: number | null };
@@ -93,6 +94,8 @@ export function PositionsView() {
   const [msg, setMsg] = useState<{ sig?: string; done?: string; error?: string } | null>(null);
   // The lock whose "Close the lock" step is open (the review before the transaction).
   const [closing, setClosing] = useState<string | null>(null);
+  // Shares in the pm-AMM price markets, counted by LadderPositions.
+  const [pmCount, setPmCount] = useState(0);
 
   const refresh = useCallback(async () => {
     if (!wallet) return setData(null);
@@ -184,7 +187,7 @@ export function PositionsView() {
   const shareValue = data.vault?.sharePrice != null ? micro(data.shares) * micro(data.vault.sharePrice) : null;
   const locksWorth = data.locks.reduce((a, r) => a + lockWorth(r.value), 0);
   const worth = claimsWorth + locksWorth + (shareValue ?? 0);
-  const empty = data.holdings.length === 0 && data.locks.length === 0 && data.shares === 0n;
+  const empty = data.holdings.length === 0 && data.locks.length === 0 && data.shares === 0n && pmCount === 0;
 
   // One wallet action at a time: `key` marks the busy button, `done` is the success line.
   const act = async (key: string, done: string, failed: string, send: () => Promise<string>) => {
@@ -220,6 +223,8 @@ export function PositionsView() {
     return (
       <>
         <Header worth={0} indexTs={data.indexTs} now={now} />
+        {/* Reads the price market shares; renders nothing while there are none. */}
+        <LadderPositions onCount={setPmCount} />
         <section className="flex flex-col items-center gap-4 rounded-[36px] bg-surface px-6 py-14 text-center">
           <Image src="/landing/clam-renter.jpg" alt="" width={96} height={96} className="size-24 rounded-full object-cover" />
           <h2 className="text-[32px] font-extrabold">No positions yet</h2>
@@ -491,6 +496,8 @@ export function PositionsView() {
           </div>
         )}
       </Section>
+
+      <LadderPositions onCount={setPmCount} />
 
       <Section title="Vault" note="Your share of the vault">
         <div className="flex flex-wrap items-center gap-6 rounded-[36px] bg-surface p-6 md:p-7">
