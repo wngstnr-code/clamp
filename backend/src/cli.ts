@@ -1,4 +1,4 @@
-// Local runs: `pnpm --filter @clamp/backend tick | report | record | dry-run | prune`.
+// Local runs: `pnpm --filter @clamp/backend tick | report | record | dry-run | prune | ladder`.
 // Reads the repo root .env. The worker key comes from WORKER_KEYPAIR or, for
 // local runs, WORKER_KEYPAIR_PATH (a keypair file). Nothing secret is printed.
 
@@ -9,6 +9,7 @@ import { loadEnv } from "./env.js";
 import { allClasses, buildReport, fetchAll } from "./fetch-sources.js";
 import { Store } from "./store.js";
 import { crankStep, mirrorStep } from "./crank.js";
+import { ladderStep } from "./ladder.js";
 import { pruneStep } from "./prune.js";
 import { recordStep, reportStep, tick } from "./tick.js";
 
@@ -76,7 +77,9 @@ async function main() {
       ? await reportStep(connection, env.worker, store, store)
       : command === "crank"
         ? await crankStep(connection, env.worker, store)
-        : await tick(connection, env.worker, store);
+        : command === "ladder"
+          ? await ladderStep(connection, env.worker, store)
+          : await tick(connection, env.worker, store);
   for (const r of results) console.log(`${r.ok ? "ok  " : "FAIL"} ${r.action} ${r.detail}${r.signature ? ` ${r.signature}` : ""}`);
   if (results.some((r) => !r.ok)) process.exitCode = 1;
 }

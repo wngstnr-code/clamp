@@ -7,6 +7,7 @@ import { Connection, Keypair } from "@solana/web3.js";
 import { readLogs, sendReport } from "./chain.js";
 import type { Archiver } from "./archiver.js";
 import { crankStep, mirrorStep } from "./crank.js";
+import { ladderStep } from "./ladder.js";
 import { rowsFromLogs } from "./events.js";
 import { pruneStep } from "./prune.js";
 import { allClasses, buildReport, fetchAll, requestKey, type ClassReport } from "./fetch-sources.js";
@@ -109,12 +110,14 @@ export async function recordStep(
   }
 }
 
-/** One tick: report, record, crank, mirror, and once a day prune (architecture 5). */
+/** One tick: report, record, crank, ladder, mirror, and once a day prune (architecture 5). */
 export async function tick(connection: Connection, worker: Keypair, store: Store): Promise<StepResult[]> {
   const report = await reportStep(connection, worker, store, store);
   const record = await recordStep(connection, store);
   const crank = await crankStep(connection, worker, store);
+  // After the crank: a series it created this tick gets its ladder in the same tick.
+  const ladder = await ladderStep(connection, worker, store);
   const mirror = await mirrorStep(connection, store);
   const prune = await pruneStep(store);
-  return [...report, record, ...crank, mirror, ...(prune ? [prune] : [])];
+  return [...report, record, ...crank, ...ladder, mirror, ...(prune ? [prune] : [])];
 }
