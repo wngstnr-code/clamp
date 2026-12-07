@@ -18,6 +18,7 @@ Update this file at the end of every session and after every milestone. Newest e
 
 ### Shared
 
+0. **New since 2026-12-07: Solana Perps and Prediction Markets hackathon, deadline Wednesday 2026-12-09 04:00 WIB** (Tue 8 Dec 16:00 ET), plus the pm-AMM bounty. Plan, lessons from the Dev3pack AI report (Product 6/10, code not reviewed) and tickets W1 to W7, A1 to A5, S1 to S4: `plan-perps-hackathon.md`. D-064 (pm-AMM ladder on the Clamp Index) is proposed: both must say yes before W1 starts. Index check 2026-12-07: RTX 4090 had 2 distinct prices in the last 700 updates, H100 47 ($2.34 to $2.78); H100 daily settlements 2026-11-29 to 2026-12-06 gave UP 0.44 to 0.57.
 1. **Deadline: Sunday 2026-11-29 12:00 WIB** (submission window 12:00 to 14:00 WIB), feature freeze Saturday 22:00 WIB (D-058, schedule in `development-plan.md`). AG and Wangsit are both accepted (2026-11-19); team "Clamp" created by Wangsit on 2026-11-19 (closed to new members); AG joined the same day (2 of 4 members).
 2. ~~The user decides when the repo becomes public (D-046).~~ Public since 2026-11-27 14:50 WIB: https://github.com/wngstnr-code/clamp
 3. AG clones the repo once it is on GitHub (`CLAUDE.md` is in git, D-049).
