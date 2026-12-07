@@ -12,6 +12,7 @@ import { ARCHIVE_MAX_AGE_SECS, ARCHIVE_MAX_BYTES, verifyArchive } from "./archiv
 import { loadEnv } from "./env.js";
 import { Store } from "./store.js";
 import { crankStep, mirrorStep } from "./crank.js";
+import { ladderTrades, type Stats, summarize, teamWallets } from "./stats.js";
 import { recordStep, reportStep, tick } from "./tick.js";
 
 const json = (x: unknown) => JSON.parse(JSON.stringify(x, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
@@ -135,6 +136,17 @@ app.get("/health", async (c) => {
   const store = Store.connect(env.supabaseUrl, env.supabaseServiceKey);
   const lastReport = await store.lastSuccess("report");
   return c.json({ ok: true, lastReport, reporter: env.worker?.publicKey.toBase58() ?? null });
+});
+
+/** Traction on the price market ladder (W5), from chain data, team wallets excluded. Cached for 5 minutes. */
+let statsCache: { at: number; stats: Stats } | null = null;
+app.get("/stats", cors({ origin: "*", allowMethods: ["GET"] }), async (c) => {
+  if (!statsCache || Date.now() - statsCache.at > 300_000) {
+    const { markets, trades } = await ladderTrades(new Connection(loadEnv().rpcUrl, "confirmed"));
+    statsCache = { at: Date.now(), stats: summarize(trades, markets, teamWallets(process.env.TEAM_WALLETS)) };
+  }
+  c.header("Cache-Control", "public, max-age=60");
+  return c.json(statsCache.stats);
 });
 
 app.post("/cron/tick", async (c) => {
