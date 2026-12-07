@@ -1,8 +1,10 @@
+import { CLASS_H100 } from "@clamp/sdk";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
+import { MarketForecast } from "@/components/market-forecast";
 import { StepChart } from "@/components/step-chart";
 import { BigPrice, changeText, Notice, ProviderMark } from "@/components/index-parts";
 import {
@@ -74,6 +76,7 @@ export default async function ClassIndexPage({ params, searchParams }: Props) {
   ]);
   // The band drawn on the chart: the open weekly series, else the open daily one.
   const shown = open?.find((x) => x.kind === 1) ?? open?.find((x) => x.kind === 0);
+  const daily = open?.find((x) => x.kind === 0);
   const band = shown ? { lower: shown.lower, upper: shown.upper, name: shown.kind === 1 ? "weekly" : "daily" } : null;
   const last24 = rangeKey === "24h" ? history : day;
   const ticks = recent?.length ? await readTicks(info.id, recent.at(-1)!.ts - 15 * 60, recent[0]!.ts) : null;
@@ -202,6 +205,11 @@ export default async function ClassIndexPage({ params, searchParams }: Props) {
           )}
         </section>
       </div>
+
+      {info.id === CLASS_H100 && (
+        // Today's ladder belongs to the open H100 daily series, which expires one hour after it closes.
+        <MarketForecast date={daily ? new Date((daily.closeTs + 3600) * 1000).toISOString().slice(0, 10) : null} indexPrice={index?.price ?? null} />
+      )}
 
       <section className="mt-6 flex flex-col gap-4 rounded-[36px] bg-surface p-6 md:p-9">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
