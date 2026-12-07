@@ -27,6 +27,8 @@ Update this file at the end of every session and after every milestone. Newest e
 
 Updated 2026-11-27 late. Code of M3 to M6 is done, deployed and pushed; M0 to M2 were built before the hackathon (history in the session log).
 
+Perps hackathon, 2026-12-07: **W1 (#7) and W2 (#8) done by AG in Wangsit's area** (AG asked for it in chat). Wangsit: please review. W1: ladder numbers in `product-spec.md` section 16 (5 strikes half a sigma apart around the series center, sigma 1.65% of the center from 15 settled H100 daily series, seed `Phi`, 200 mUSDC per market, end at `close_ts`), `architecture.md` section 6, D-064 row. D-064 itself is still proposed: Wangsit's yes is open. W2: `packages/sdk/src/pm-amm.ts` with 17 tests in `test/pm-amm.test.ts`, `@pm-amm/sdk` 0.2.0 added to the SDK; read on devnet once (`listLadderMarkets` with the authority filter answers, the mainnet RPC is refused). No database table: markets are found on-chain by name and authority. Next for Wangsit: W3 (#9), the worker creates and resolves the ladder with these helpers.
+
 1. Real tests, in one batch (Wangsit's choice: code first): the Vast.ai bill with a read-only key (A6), then a lock sized from it opened and closed on devnet (M3 done-when); a Runpod read-only key (A8); host earnings: not testable (A18), the owner types the hours; one auto-roll lock rolled by the tick on devnet (M6 done-when).
 2. M7: README (written last, with the before and during sections), verify from a clean clone, final deep review.
 3. ~~Open decision for the team: D-063 (`roll_lock` rules)~~ approved 2026-11-27.
@@ -34,7 +36,7 @@ Updated 2026-11-27 late. Code of M3 to M6 is done, deployed and pushed; M0 to M2
 
 ### AG (web app)
 
-Perps hackathon, 2026-12-07: A5 (#18) designed in `clamp.pen`, new section "12 · Price markets": `Markets · H100 ladder` (desktop), `Markets · Phone`, `Index · H100 with forecast`, `Positions · With price markets`, `Landing · Traction`, `Markets · States`. Numbers in the frames are layout samples only. A1 (#14) partly done on 2026-12-07: page `/markets` with the real H100 daily series stats (index now, average so far, close time), an honest "No markets open yet" ladder state, the renter and owner cards, and a working mUSDC faucet card (pm-AMM devnet faucet, mUSDC balance live). Link from `/market`, nav shows Market as active. `web/src/lib/pm-amm.ts` holds the devnet mUSDC mint until W2 moves it into the SDK. Not done: ladder rows, trade panel, forecast stat (need W2 #8 and live markets from W3 #9). Not tested: a faucet claim from a real browser wallet.
+Perps hackathon, 2026-12-07: A5 (#18) designed in `clamp.pen`, new section "12 · Price markets": `Markets · H100 ladder` (desktop), `Markets · Phone`, `Index · H100 with forecast`, `Positions · With price markets`, `Landing · Traction`, `Markets · States`. Numbers in the frames are layout samples only. A1 (#14) partly done on 2026-12-07: page `/markets` with the real H100 daily series stats (index now, average so far, close time), an honest "No markets open yet" ladder state, the renter and owner cards, and a working mUSDC faucet card (pm-AMM devnet faucet, mUSDC balance live). Link from `/market`, nav shows Market as active. The mUSDC mint and faucet URL now come from `@clamp/sdk` (W2). A1 to A3 code done on 2026-12-07 against the W2 SDK: `/markets` ladder rows (chance bar, Yes and No prices, pick a row), "Market expects" stat, trade panel (buy and sell Yes or No through the pm-AMM `swap`, 2% fee shown, accepts 3% less than the estimate, claim once resolved) in `components/price-markets.tsx` and `lib/pm-amm.ts`; forecast panel on `/prices/h100` (`components/market-forecast.tsx`, bars from zero, the bar holding the index now in blue); "Price markets" section on `/positions` (`components/ladder-positions.tsx`: holds, Trading, Won or Lost, claim). All read the worker's markets on-chain by name and authority. Not tested: any trade or claim, because no ladder market exists yet (needs W3 #9); today every panel shows its honest empty state. Typecheck and `next build` pass. Not done: ladder rows, trade panel, forecast stat (need W2 #8 and live markets from W3 #9). Not tested: a faucet claim from a real browser wallet.
 
 Updated 2026-11-29 00:56 WIB. Issue #3 done, lock pages follow pen.dev, own wallet modal, index charts as step lines (session log). Next, in order:
 
@@ -270,6 +272,18 @@ Checked: `anchor build`, 89 Rust tests, 74 SDK tests, 23 backend tests, clippy, 
 Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it must be public before the deadline).
 
 ## Session log
+
+### 2026-12-07 17:10 WIB, A1 to A3 of the perps plan (AG)
+
+- Web: ladder, trade panel, forecast and positions for the pm-AMM markets, following `clamp.pen` section 12 (Mint and Merge tabs of the shared trade panel left out, the design hides them too). "Check the proof" on a lost market links to the settled H100 series list, because a ladder market does not store its series address.
+- SDK (Wangsit's area, small): `LADDER_AUTHORITY` (the worker key `FxgwWh2i...r2Bn`, as spec 16 says) and a re-export of `PROTOCOL_DAO`. Wangsit: if W3 uses another key as market authority, change `LADDER_AUTHORITY` with it.
+- Checked: `/markets`, `/prices/h100` and `/positions` render with real chain reads (empty ladder), `next build` passes. A real trade from a browser wallet waits for the first ladder (W3).
+
+### 2026-12-07 16:30 WIB, W1 and W2 of the perps plan (AG, in Wangsit's area)
+
+- W1: calibration from Supabase (15 settled H100 daily series): settled average minus series center RMS $0.044 (1.65%), minus index at start RMS $0.086. Spec section 16 written, architecture and D-064 updated. D-064 still proposed.
+- W2: SDK `pm-amm` module (ladder strikes, seed price, sigma by time left, resolution, names, implied forecast, devnet-only reader, quotes with the 2% fee). The sell quote follows the pm-AMM curve (`y - x = L u`), not the pm-AMM app's mirror shortcut. `pnpm test:sdk` 137 passed, build and typecheck pass, web typecheck passes, `/markets` renders.
+- `pnpm add` in the SDK changed peer hashes in the lockfile and left the web's wallet adapter links broken until `pnpm install`. Run `pnpm install` after pulling.
 
 ### 2026-11-29 10:55 WIB, issue #6 items 1 to 6: fresh index, live balance, chart labels, phone layouts (AG)
 
