@@ -10,7 +10,7 @@ The form has 5 steps (seen 8 December). Limits: Short Description 280 characters
 |---|---|---|
 | 1 | Project Name | Clamp |
 | 1 | Short Description | The one-liner above (170 characters) |
-| 1 | Full Description | The section "Description" above plus the "Links" paragraph (4730 characters; room for the video links) |
+| 1 | Full Description | The section "Description" above plus the "Links" paragraph (4705 characters; room for the video links) |
 | 2 | GitHub Repository | https://github.com/wngstnr-code/clamp |
 | 2 | Demo URL | https://clampgpu.vercel.app (the live app; there is no demo video field: the demo is inside the pitch video, and the full pm-AMM cycle is in the technical video) |
 | 2 | Pitch Video URL | to fill after S3 |
@@ -39,20 +39,20 @@ Paste as is into the Full Description field (Markdown, rendered by the form). It
 ````markdown
 > **Know what your GPU hours will cost.** A public GPU rental price index on Solana, pm-AMM price markets that forecast it, and a fully collateralized price lock for renters and owners.
 
-## 🧩 The problem
+## The problem
 AI teams, researchers and students rent GPUs by the hour on **Vast.ai, RunPod, Akash and Nosana**. The price of the same card moves with demand: the H100 rose **22%** in the month to 7 September 2026 (Akash report), and about **15% in 11 days** in our own index. A small team cannot plan a month of compute, and a GPU owner cannot plan next month's income.
 
-## 🗣️ What 12 GPU users told us
+## What 12 GPU users told us
 We interviewed **9 renters** (students to a lab head, a startup, a software house, freelancers) and **3 owners** (a Vast.ai host, a Nosana node operator, a render farm), 1 to 8 December.
 - **10 of 12** had been hurt by a price move. **9 would lock, 2 lean yes, 1 says no** (bill too small to matter).
 - The need comes from **fixed budgets**: research grants, fixed price client contracts, quarterly IT budgets.
 - *"A certain price matters more than the cheapest price."* (master's student, NLP lab)
 - Missing today: an invoice for grant reports, less paid up front, longer locks. These are interviews, not pilots.
 
-## ⏱️ Why now
+## Why now
 CME Group launched compute futures on **5 October 2026**: the risk is real. But one contract is **730 GPU-hours** and needs a broker. A student renting a few hundred hours has nothing. Clamp is the same protection, sized for them and open to anyone with a wallet.
 
-## ⚙️ What Clamp does
+## What Clamp does
 1. **Clamp Index**: the hourly price per GPU class from four providers, posted on-chain every 15 minutes by three reporters (quorum two), each report linked to its raw provider files. Live since 18 November.
 2. **Price markets on the pm-AMM** *(new in this hackathon)*: each H100 daily series gets five Yes or No markets, "will today's H100 average end above $X?". Their prices form a live forecast of the day's average. After Clamp settles the day on-chain, each market resolves from that average.
 3. **Bill Lock and Revenue Lock**: a renter sizes a lock from a real Vast.ai or RunPod bill and buys UP claims; an owner buys DOWN. One USDC always backs one UP plus one DOWN: **no margin, no debt, no liquidation**.
@@ -61,17 +61,17 @@ CME Group launched compute futures on **5 October 2026**: the risk is real. But 
 
 **How it makes money:** a 1% fee on every claim pool trade, 80% to the vault that provides liquidity and 20% to the treasury. Price markets earn the pm-AMM fee for whoever seeds them.
 
-## 🟣 Why Solana
+## Why Solana
 - Reports every 15 minutes from three reporters cost a fraction of a cent each.
 - Running sums of the index make any period's average **one permissionless instruction**.
 - Locks, pools, vault and pm-AMM markets are SPL token flows from one wallet.
 
-## 📈 Why the pm-AMM
+## Why the pm-AMM
 - Yes prices are probabilities: five strikes give a **full forecast curve**, not one bet.
 - Its liquidity shrinks as the day ends, which fits a market on one day's average.
 - It has no oracle: **Clamp supplies a checkable one**, the settled on-chain average.
 
-## ✅ Proof (devnet)
+## Proof (devnet)
 | What | Number |
 |---|---|
 | Index updates on-chain | **3,790** since 18 November |
@@ -80,13 +80,13 @@ CME Group launched compute futures on **5 October 2026**: the risk is real. But 
 | Load test, 13 team wallets at once | 12 of 13 buys and sells passed, about 3 s each |
 | Outside traders | live from chain data at [/stats](https://clamp-backend.vercel.app/stats), team and test wallets left out |
 
-## 🛠️ Built during this hackathon (from 7 December)
+## Built during this hackathon (from 7 December)
 The pm-AMM ladder (create, seed, resolve from the Clamp settlement, reclaim liquidity), the SDK `pm-amm` module with tests, `/markets`, the forecast panel, price market positions and claims, `/stats`, and hardening from live devnet tests (compute limits, accrue every tick, Helius RPC). The index, claim market, locks and vault came earlier (Dev3pack, 27 to 29 November, and before); the README separates them with dates.
 
-## ⚠️ Limits
+## Limits
 Devnet and test tokens only. Our team runs the three reporters. The pm-AMM accepts a resolve only from the market authority, so our worker key signs it; the average it uses comes from the Clamp program and anyone can recompute it. Not audited.
 
-## 🔗 Links
+## Links
 - **Live app:** [clampgpu.vercel.app](https://clampgpu.vercel.app) (price markets at `/markets`)
 - **Traction:** [clamp-backend.vercel.app/stats](https://clamp-backend.vercel.app/stats)
 - **Program (devnet, verified build):** `wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC`
