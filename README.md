@@ -27,7 +27,7 @@ A public GPU rental price index on Solana, with Yes or No price markets on the p
 | Criterion | Where to see it |
 |---|---|
 | The idea | A public, checkable GPU rental price index on Solana, used as the oracle for pm-AMM prediction markets and for a fully collateralized price lock. Sections [The problem](#the-problem-and-why-now) and [The idea](#the-idea) |
-| A real user and problem | GPU renters on a fixed budget and GPU owners with unsteady income: [The problem](#the-problem-and-why-now) |
+| A real user and problem | GPU renters on a fixed budget and GPU owners with unsteady income: [The problem](#the-problem-and-why-now), and [12 interviews](#what-12-gpu-users-told-us) with renters and owners |
 | Working end to end | [Live app](https://clampgpu.vercel.app), [price markets](https://clampgpu.vercel.app/markets), [on-chain proof](#proof-checkable-on-chain), [Try it](#try-it) |
 | Users | Outside wallets, trades and volume counted live from chain data: [`/stats`](https://clamp-backend.vercel.app/stats) |
 | Why Solana | [Why Solana](#why-solana) |
@@ -42,6 +42,27 @@ A public GPU rental price index on Solana, with Yes or No price markets on the p
 AI teams, researchers and students rent GPUs by the hour on marketplaces like Vast.ai, RunPod, Akash and Nosana. The price of the same card moves with demand: the H100 rental price rose 22% in the month to 7 September 2026, and a long-term rental index went from $1.70 to $2.35 per hour in five months ([Akash report](https://akash.network/the-bid/h100-rental-price-2026-cost-per-hour/)). In our own index the H100 swung by about 15% between 18 and 29 November 2026. A small team cannot plan a month of compute, and a GPU owner cannot plan next month's income.
 
 **The market already agrees this risk is real.** CME Group launched compute futures on 5 October 2026 ([press release](https://www.cmegroup.com/media-room/press-releases/2026/8/11/cme_group_and_silicondatatolaunchcomputefuturesonoctober5tounloc.html)). They are sized for large buyers: one contract is 730 GPU-hours and it needs a broker account. A student or a five person AI team renting a few hundred hours on Vast.ai has nothing they can use.
+
+## What 12 GPU users told us
+
+Between 1 and 8 December 2026 we interviewed 12 people who rent or rent out GPUs: 9 renters (students from undergraduate to PhD, a lab head, a startup, a software house, two freelancers) and 3 owners (a Vast.ai host, a Nosana node operator, a small render farm). Full table in [docs/research.md](docs/research.md), roles only, quoted with permission, translated from Indonesian.
+
+- **10 of 12 had been hurt by a price move. 9 would lock, 2 lean yes, 1 says no** (a freelancer whose GPU bill is under 5% of their fee: "If it gets expensive, I just move to Vast.").
+- **Fixed budgets drive the need**: research grants, fixed price client contracts, quarterly IT budgets. "A certain price matters more than the cheapest price." (master's student, NLP lab)
+- **Prices spike exactly when demand peaks**: conference and competition deadlines, new model releases. "Three days before the deadline the 4090 price went up, right when we needed it most." (student, ML competitions)
+- **Owners face falling rates with fixed costs**: power bills and GPU loans. "If next month's income were certain, I'd be calmer deciding whether to upgrade." (Vast.ai host)
+
+What they asked for, and what we do with it:
+
+| They asked | Status |
+|---|---|
+| "Who is on the other side, and can they pay?" | Already true: every claim is backed 1:1 by USDC in the series account |
+| An invoice for grant and company reports | Not built: on the roadmap |
+| Less paid up front (10% to 15%, not one fifth) | Not built: narrower bands or partial locks, on the roadmap |
+| Locks of three months | Not built: only daily and weekly series today |
+| Cover for the rupiah exchange rate | Out of scope: Clamp settles in USD |
+
+These are interviews, not pilots: nobody has locked a real bill yet.
 
 ## The idea
 
@@ -338,7 +359,7 @@ The Dev3pack Global Hackathon kicked off on 27 November 2026 at 22:00 WIB and cl
 
 - **Devnet and test USDC only.** No real funds, no mainnet deploy.
 - **Our own reporters.** The three reporters are run by the team. Every report is checkable against public raw files, but mainnet needs outside reporters with a bond or proofs.
-- **Few outside users yet.** Nobody outside the team has locked a real bill. Invitations to trade the price markets went out on 8 December; the live count of outside traders is at [`/stats`](https://clamp-backend.vercel.app/stats). The team's own test wallets are reported apart and never counted.
+- **Few outside users yet.** We interviewed 12 GPU renters and owners, but nobody outside the team has locked a real bill. Invitations to trade the price markets went out on 8 December; the live count of outside traders is at [`/stats`](https://clamp-backend.vercel.app/stats). The team's own test wallets are reported apart and never counted.
 - **The RTX 4090 index moves little.** RunPod and Nosana post prices that change rarely, so several RTX 4090 series settled near the middle. The H100 class settles with a moving value.
 - **Your rate is not the index.** A lock follows the index, not your exact rate. The app shows how far your rate is from it.
 - **Front-running costs.** Someone who sees a provider price before the on-chain update can trade ahead of it. Bands are set wide to keep this small.
@@ -425,7 +446,10 @@ The most useful docs:
 - [x] Bill Lock from a real Vast.ai bill, Revenue Lock, auto-roll
 - [x] Browser proof of every settlement
 - [x] H100 price markets on the pm-AMM, created and resolved from the Clamp Index (8 December 2026)
+- [x] Interviews with 12 GPU renters and owners (1 to 8 December 2026)
 - [ ] Pilots with renters and GPU owners
+- [ ] Invoice for each lock, for grant and company reports (asked by 3 of 12)
+- [ ] Cheaper locks: narrower bands or partial cover, and three month periods
 - [ ] Trustless resolve: the Clamp program as the market authority through CPI
 - [ ] Price markets for more GPU classes and for weekly periods
 - [ ] Outside reporters with a bond, or zkTLS proofs of provider prices
