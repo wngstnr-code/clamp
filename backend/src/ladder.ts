@@ -4,6 +4,7 @@
 import {
   CLASS_H100,
   getIndex,
+  impliedForecast,
   KIND_DAILY,
   KeypairWallet,
   LADDER_LIQUIDITY_MUSDC,
@@ -69,7 +70,22 @@ export function planResolve(markets: LadderMarket[], settledAvg: Map<string, big
   });
 }
 
-type Bnish = { eq(other: Bnish): boolean; isZero(): boolean };
+/**
+ * The ladder's last forecast of each day about to be resolved (W9): the implied expected average from the YES
+ * prices at the last accrual, next to the settled average. Only days with no market resolved yet: resolving
+ * accrues the reserves past the end, so the pm-AMM keeps no forecast after that.
+ */
+export function finalForecasts(todo: { m: LadderMarket; avg: bigint }[]): { date: string; expected: bigint; avg: bigint; markets: number }[] {
+  const days = new Map<string, { m: LadderMarket; avg: bigint }[]>();
+  for (const t of todo) days.set(t.m.date, [...(days.get(t.m.date) ?? []), t]);
+  return [...days].flatMap(([date, ts]) => {
+    if (ts.some((t) => t.m.resolved)) return [];
+    const { expected } = impliedForecast(ts.map((t) => ({ strike: t.m.strike, pYes: t.m.priceYes })));
+    return expected === null ? [] : [{ date, expected, avg: ts[0]!.avg, markets: ts.length }];
+  });
+}
+
+type Bnish ={ eq(other: Bnish): boolean; isZero(): boolean };
 
 /**
  * True while an LP position still has YES or NO to collect from `claim_lp_residuals`: its checkpoints are
@@ -210,6 +226,9 @@ async function resolveStep(
   const settled = new Map(series.filter((s) => s.settled).map((s) => [new Date(s.expiryTs * 1000).toISOString().slice(0, 10), s.avg]));
   const todo = planResolve(markets, settled, now);
   if (todo.length === 0) return;
+  // Logged before the first resolve of the day; a retry after a failed resolve logs it again, readers take the latest.
+  for (const f of finalForecasts(todo))
+    await log({ action: `forecast:${f.date}`, ok: true, detail: `expected ${f.expected}, settled ${f.avg}, ${f.markets} markets` });
   const client = await pmAmmClient(connection, new KeypairWallet(worker));
   const sideTokens = async (m: LadderMarket) => {
     let total = 0n;
