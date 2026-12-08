@@ -22,9 +22,38 @@ A public GPU rental price index on Solana, with Yes or No price markets on the p
 
 ---
 
-## Who it is for
+## For judges
 
-AI teams, researchers and students rent GPUs by the hour on marketplaces like Vast.ai, RunPod, Akash and Nosana. The price of the same card moves with demand: in our own index the H100 hourly price swung by about 15% between 18 and 29 November 2026. A small team on a fixed monthly budget cannot plan a month of compute, and a GPU owner cannot plan next month's income. Regulated futures markets solve this for energy and freight, but nothing exists for GPU hours that a small team can use with a wallet.
+| Criterion | Where to see it |
+|---|---|
+| The idea | A public, checkable GPU rental price index on Solana, used as the oracle for pm-AMM prediction markets and for a fully collateralized price lock. Sections [The problem](#the-problem-and-why-now) and [The idea](#the-idea) |
+| A real user and problem | GPU renters on a fixed budget and GPU owners with unsteady income: [The problem](#the-problem-and-why-now) |
+| Working end to end | [Live app](https://clampgpu.vercel.app), [price markets](https://clampgpu.vercel.app/markets), [on-chain proof](#proof-checkable-on-chain), [Try it](#try-it) |
+| Users | Outside wallets, trades and volume counted live from chain data: [`/stats`](https://clamp-backend.vercel.app/stats) |
+| Why Solana | [Why Solana](#why-solana) |
+| Why the pm-AMM | [Why the pm-AMM](#why-the-pm-amm) |
+| Quality | Verified build of the deployed program ([how to check](#verify-the-deployed-program)), 112 Rust, 95 SDK and 63 backend tests, every limit stated in [Limits](#limits) |
+| New in this hackathon | [Built during the Solana Perps and Prediction Markets hackathon](#built-during-the-solana-perps-and-prediction-markets-hackathon) |
+
+## The problem and why now
+
+**GPU rent moves every hour. A compute budget does not.**
+
+AI teams, researchers and students rent GPUs by the hour on marketplaces like Vast.ai, RunPod, Akash and Nosana. The price of the same card moves with demand: the H100 rental price rose 22% in the month to 7 September 2026, and a long-term rental index went from $1.70 to $2.35 per hour in five months ([Akash report](https://akash.network/the-bid/h100-rental-price-2026-cost-per-hour/)). In our own index the H100 swung by about 15% between 18 and 29 November 2026. A small team cannot plan a month of compute, and a GPU owner cannot plan next month's income.
+
+**The market already agrees this risk is real.** CME Group launched compute futures on 5 October 2026 ([press release](https://www.cmegroup.com/media-room/press-releases/2026/8/11/cme_group_and_silicondatatolaunchcomputefuturesonoctober5tounloc.html)). They are sized for large buyers: one contract is 730 GPU-hours and it needs a broker account. A student or a five person AI team renting a few hundred hours on Vast.ai has nothing they can use.
+
+## The idea
+
+Clamp is the same protection, sized for a small team and open to anyone with a wallet.
+
+1. **An index anyone can check.** The Clamp Index is the hourly rental price per GPU class from four providers, posted on Solana every 15 minutes by three reporters (quorum two). Every report links to the raw provider files it came from.
+2. **Markets that forecast it.** Every day five Yes or No markets on the pm-AMM ask where the H100 average will end. Their prices form a live forecast of the day's GPU price, and the settled on-chain average resolves them.
+3. **A lock that pays the difference.** A renter sizes a lock from a real Vast.ai or RunPod bill; if the average rises, the lock pays back the extra rent. A GPU owner takes the other side to protect income. One USDC always backs both sides, so there is no margin, no debt and no liquidation.
+
+**What makes it different.** Prediction markets usually lack a trusted source for real world prices, and price locks usually need a broker. Clamp builds the index first, then lets both a market and a lock settle on it, with the payout computed on-chain where anyone can recompute it.
+
+**How it makes money.** Every claim pool trade pays a 1% fee: 80% goes to the vault that provides the liquidity, 20% to the protocol treasury ([spec](docs/product-spec.md)). The price markets earn the pm-AMM fee for whoever seeds their liquidity, today the Clamp worker.
 
 ## What you can do today
 
@@ -395,7 +424,10 @@ The most useful docs:
 - [x] Claim market, pool, vault and on-chain settlement
 - [x] Bill Lock from a real Vast.ai bill, Revenue Lock, auto-roll
 - [x] Browser proof of every settlement
+- [x] H100 price markets on the pm-AMM, created and resolved from the Clamp Index (8 December 2026)
 - [ ] Pilots with renters and GPU owners
+- [ ] Trustless resolve: the Clamp program as the market authority through CPI
+- [ ] Price markets for more GPU classes and for weekly periods
 - [ ] Outside reporters with a bond, or zkTLS proofs of provider prices
 - [ ] More GPU classes and providers
 - [ ] Timelock or frozen program, external audit, then mainnet
