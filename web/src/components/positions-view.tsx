@@ -406,10 +406,10 @@ export function PositionsView() {
                       <button
                         onClick={() => setClosing(id)}
                         disabled={busy !== null || v === null}
-                        className={`${pill} bg-surface text-ink ring-1 ring-line enabled:hover:bg-ink enabled:hover:text-white enabled:hover:ring-ink disabled:opacity-60`}
+                        className={`${pill} bg-ink text-white enabled:hover:bg-brand disabled:opacity-60`}
                       >
                         Close the lock
-                        <span className={`${circle} bg-ink text-white group-hover:bg-white group-hover:text-ink`}>
+                        <span className={`${circle} bg-white text-ink`}>
                           <Icon name="arrow-up-right" className="size-[17px]" />
                         </span>
                       </button>
@@ -518,7 +518,7 @@ export function PositionsView() {
               <span className="font-mono text-xl">{v}</span>
             </div>
           ))}
-          <Button href="/vault" variant="secondary">
+          <Button href="/vault">
             Open the vault
           </Button>
         </div>
