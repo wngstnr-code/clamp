@@ -16,12 +16,18 @@ GPU rent moves every hour, a compute budget does not. Clamp publishes an on-chai
 
 ## Description
 
-**The user and the problem.** AI teams, researchers and students rent GPUs by the hour on Vast.ai, RunPod, Akash and Nosana. The price of the same card moves with demand (the H100 swung about 15% in 11 days in our index), so a small team cannot plan a month of compute and a GPU owner cannot plan next month's income.
+**The user and the problem.** AI teams, researchers and students rent GPUs by the hour on Vast.ai, RunPod, Akash and Nosana. The price of the same card moves with demand: the H100 rental price rose 22% in the month to 7 September 2026 (Akash report), and about 15% in 11 days in our own index. A small team cannot plan a month of compute and a GPU owner cannot plan next month's income.
+
+**Why now.** CME Group launched compute futures on 5 October 2026, so the market agrees this risk is real. But one contract is 730 GPU-hours and needs a broker account. A student or a small AI team renting a few hundred hours has nothing they can use. Clamp is the same protection, sized for them and open to anyone with a wallet.
 
 **What Clamp does.**
 1. The **Clamp Index**: the hourly price per GPU class from four providers, posted on-chain every 15 minutes by three reporters with a quorum of two, each report linked to its raw provider files. Live since 18 November.
 2. **Price markets on the pm-AMM** (new in this hackathon): with each H100 daily series the worker opens five Yes or No markets, "will today's H100 average end above $X?". Their prices form a forecast curve of the day's average, shown next to the live index. After the Clamp program settles the day on-chain, each market resolves from that average.
 3. **Bill Lock and Revenue Lock**: a renter sizes a lock from a real Vast.ai or RunPod bill and buys UP claims; an owner buys DOWN claims. One USDC always backs one UP plus one DOWN, so there is no margin, no debt and no liquidation.
+
+**What makes it different.** Prediction markets usually lack a trusted source for real world prices, and price locks usually need a broker. Clamp builds a checkable index first, then lets both a market and a lock settle on it, with the payout computed on-chain.
+
+**How it makes money.** Every claim pool trade pays a 1% fee: 80% to the vault that provides liquidity, 20% to the protocol treasury. The price markets earn the pm-AMM fee for whoever seeds their liquidity.
 
 **Why Solana.** Reports every 15 minutes from three reporters cost a fraction of a cent each; the program keeps running sums of the index, so any period's time-weighted average is computed on-chain by one permissionless instruction; locks, pools, vault and pm-AMM markets are SPL token flows from one wallet.
 
