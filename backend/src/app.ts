@@ -13,6 +13,7 @@ import { loadEnv } from "./env.js";
 import { Store } from "./store.js";
 import { crankStep, mirrorStep } from "./crank.js";
 import { ladderTrades, type Stats, summarize, teamWallets } from "./stats.js";
+import { TEST_WALLETS } from "./test-wallets.js";
 import { recordStep, reportStep, tick } from "./tick.js";
 
 const json = (x: unknown) => JSON.parse(JSON.stringify(x, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
@@ -143,7 +144,7 @@ let statsCache: { at: number; stats: Stats } | null = null;
 app.get("/stats", cors({ origin: "*", allowMethods: ["GET"] }), async (c) => {
   if (!statsCache || Date.now() - statsCache.at > 300_000) {
     const { markets, trades } = await ladderTrades(new Connection(loadEnv().rpcUrl, "confirmed"));
-    statsCache = { at: Date.now(), stats: summarize(trades, markets, teamWallets(process.env.TEAM_WALLETS)) };
+    statsCache = { at: Date.now(), stats: summarize(trades, markets, teamWallets(process.env.TEAM_WALLETS), new Set(TEST_WALLETS)) };
   }
   c.header("Cache-Control", "public, max-age=60");
   return c.json(statsCache.stats);

@@ -25,6 +25,10 @@ export interface Stats {
   firstTradeAt: string | null;
   lastTradeAt: string | null;
   excludedWallets: number;
+  /** The team's own load test wallets (`test-wallets.ts`), shown apart and never counted as users above. */
+  testWallets: number;
+  testTrades: number;
+  testVolumeMusdc: number;
   updatedAt: string;
 }
 
@@ -52,12 +56,13 @@ export function tradeFromTx(signature: string, tx: ParsedTransactionWithMeta | n
   return { signature, trader, ts: tx.blockTime ?? 0, volume: own < 0n ? -own : own, fee: dao + (creatorFee > 0n ? creatorFee : 0n) };
 }
 
-/** Totals over the trades of outside wallets. */
-export function summarize(trades: Trade[], markets: { total: number; resolved: number }, team: Set<string>): Stats {
-  const outside = trades.filter((t) => !team.has(t.trader));
+/** Totals over the trades of outside wallets, and apart from them the team's load test wallets. */
+export function summarize(trades: Trade[], markets: { total: number; resolved: number }, team: Set<string>, test: ReadonlySet<string> = new Set()): Stats {
+  const outside = trades.filter((t) => !team.has(t.trader) && !test.has(t.trader));
+  const tests = trades.filter((t) => test.has(t.trader) && !team.has(t.trader));
   const ts = outside.map((t) => t.ts).filter((t) => t > 0);
   const iso = (t: number) => new Date(t * 1000).toISOString();
-  const sum = (f: (t: Trade) => bigint) => Number(outside.reduce((a, t) => a + f(t), 0n)) / 1e6;
+  const sum = (f: (t: Trade) => bigint, list = outside) => Number(list.reduce((a, t) => a + f(t), 0n)) / 1e6;
   return {
     markets: markets.total,
     marketsResolved: markets.resolved,
@@ -68,6 +73,9 @@ export function summarize(trades: Trade[], markets: { total: number; resolved: n
     firstTradeAt: ts.length ? iso(Math.min(...ts)) : null,
     lastTradeAt: ts.length ? iso(Math.max(...ts)) : null,
     excludedWallets: team.size,
+    testWallets: new Set(tests.map((t) => t.trader)).size,
+    testTrades: tests.length,
+    testVolumeMusdc: sum((t) => t.volume, tests),
     updatedAt: new Date().toISOString(),
   };
 }
