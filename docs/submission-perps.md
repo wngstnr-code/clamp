@@ -51,6 +51,7 @@ GPU rent moves every hour, a compute budget does not. Clamp publishes an on-chai
 | Live traction | https://clamp-backend.vercel.app/stats |
 | Program (devnet) | `wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC` |
 | pm-AMM program used (devnet) | `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y` |
+| Demo video (form has a field for it) | to fill: full pm-AMM cycle, buy, resolve, claim, after 9 December 00:16 WIB |
 | Pitch video (max 3 min) | to fill after S3 |
 | Technical video (max 5 min) | to fill after W6, optional |
 | Tracks | Main track; Best use of the pm-AMM by PREDICT |
