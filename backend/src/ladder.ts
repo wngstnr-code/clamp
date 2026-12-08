@@ -29,6 +29,8 @@ import type { StepResult } from "./tick.js";
 
 /** No new ladder market with less trading time than this left: it would barely trade. */
 export const LADDER_MIN_TRADING_SECS = 3_600;
+/** Compute limit of one create transaction (initialize plus deposit), the Solana maximum. */
+export const LADDER_CREATE_CU = 1_400_000;
 const LIQUIDITY_RAW = BigInt(LADDER_LIQUIDITY_MUSDC) * 1_000_000n;
 
 export interface LadderMarketPlan {
@@ -123,7 +125,9 @@ export async function ladderStep(connection: Connection, worker: Keypair, store:
         const marketId = Math.floor(Math.random() * 2 ** 48);
         const market = client.marketPda(marketId);
         const ixs = [
-          ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
+          // Measured on devnet 2026-12-08: init about 117k CU, deposit about 453k CU. The pm-AMM SDK
+          // itself uses the 1.4M maximum for deposits; with no priority fee the limit costs nothing.
+          ComputeBudgetProgram.setComputeUnitLimit({ units: LADDER_CREATE_CU }),
           await client.ix.initializeMarket({
             authority: worker.publicKey,
             marketId,
