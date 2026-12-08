@@ -21,7 +21,7 @@ import {
   seriesProjectedAvg,
   type SeriesView,
 } from "@clamp/sdk";
-import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { ComputeBudgetProgram, type Connection, type Keypair } from "@solana/web3.js";
 
 import type { Store } from "./store.js";
@@ -61,6 +61,25 @@ export function planResolve(markets: LadderMarket[], settledAvg: Map<string, big
     const avg = settledAvg.get(m.date);
     return now >= m.endTs && avg !== undefined ? [{ m, side: resolutionFor(avg, m.strike), avg }] : [];
   });
+}
+
+type Bnish = { eq(other: Bnish): boolean; isZero(): boolean };
+
+/**
+ * True while an LP position still has YES or NO to collect from `claim_lp_residuals`: its checkpoints are
+ * behind the market's cumulative per-share amounts, or it holds excess. False once claimed.
+ */
+export function lpResidualsPending(
+  market: { cumYesPerShare: Bnish; cumNoPerShare: Bnish },
+  lp: { shares: Bnish; yesPerShareCheckpoint: Bnish; noPerShareCheckpoint: Bnish; excessYes: Bnish; excessNo: Bnish },
+): boolean {
+  if (lp.shares.isZero()) return !lp.excessYes.isZero() || !lp.excessNo.isZero();
+  return (
+    !market.cumYesPerShare.eq(lp.yesPerShareCheckpoint) ||
+    !market.cumNoPerShare.eq(lp.noPerShareCheckpoint) ||
+    !lp.excessYes.isZero() ||
+    !lp.excessNo.isZero()
+  );
 }
 
 async function musdcBalance(connection: Connection, owner: Keypair): Promise<bigint> {
@@ -169,11 +188,15 @@ async function resolveStep(
   const todo = planResolve(markets, settled, now);
   if (todo.length === 0) return;
   const client = await pmAmmClient(connection, new KeypairWallet(worker));
-  const held = new Map<string, bigint>();
-  for (const a of (await connection.getParsedTokenAccountsByOwner(worker.publicKey, { programId: TOKEN_PROGRAM_ID })).value) {
-    const info = a.account.data.parsed.info as { mint: string; tokenAmount: { amount: string } };
-    held.set(info.mint, (held.get(info.mint) ?? 0n) + BigInt(info.tokenAmount.amount));
-  }
+  const sideTokens = async (m: LadderMarket) => {
+    let total = 0n;
+    for (const mint of [m.yesMint, m.noMint])
+      total += await connection.getTokenAccountBalance(getAssociatedTokenAddressSync(mint, worker.publicKey), "confirmed").then(
+        (b) => BigInt(b.value.amount),
+        () => 0n,
+      );
+    return total;
+  };
   for (const { m, side, avg } of todo) {
     const tag = `${m.date}:${m.strike}`;
     const run = async (action: string, detail: string, send: () => Promise<string>) => {
@@ -187,13 +210,14 @@ async function resolveStep(
     };
     if (!m.resolved && !(await run("resolve", `${side.toUpperCase()}, settled average ${avg} vs strike ${m.strike}, ${m.address.toBase58()}`, () => client.send.resolveMarket(m.address, side))))
       continue;
-    // ponytail: one LP read per past market per tick, fine for a few dozen markets; skip old days if it grows.
-    const lp = await client.fetchLpPosition(m.address, worker.publicKey);
-    let tokens = (held.get(m.yesMint.toBase58()) ?? 0n) + (held.get(m.noMint.toBase58()) ?? 0n);
-    if (lp && !lp.shares.isZero()) {
-      if (!(await run("withdraw", `${lp.shares.toString()} LP shares`, () => client.send.withdrawLiquidity(m.address, lp.shares)))) continue;
-      tokens = 1n; // the withdraw paid out YES and NO tokens
+    // After resolution the pm-AMM refuses withdraw_liquidity (MarketAlreadyResolved, tested on devnet 2026-12-08):
+    // the LP takes its share as YES and NO through claim_lp_residuals, then claim_winnings pays the winning side
+    // in mUSDC and burns the losing side. LP shares stay, so "done" is read from the checkpoints, not the shares.
+    // ponytail: two reads per past market per tick, fine for a few dozen markets; skip old days if it grows.
+    const [lp, market] = await Promise.all([client.fetchLpPosition(m.address, worker.publicKey), client.fetchMarket(m.address)]);
+    if (lp && market && lpResidualsPending(market, lp)) {
+      if (!(await run("residuals", "worker LP share paid out as YES and NO", () => client.send.claimLpResiduals(m.address)))) continue;
     }
-    if (tokens > 0n) await run("reclaim", "worker YES and NO redeemed for mUSDC", () => client.send.claimWinnings(m.address));
+    if ((await sideTokens(m)) > 0n) await run("reclaim", "worker YES and NO redeemed for mUSDC", () => client.send.claimWinnings(m.address));
   }
 }
