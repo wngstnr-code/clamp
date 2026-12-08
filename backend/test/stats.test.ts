@@ -45,7 +45,14 @@ describe("stats summary", () => {
     expect(s).toMatchObject({ markets: 5, marketsResolved: 2, trades: 3, wallets: 2, volumeMusdc: 16, feesMusdc: 0.32, excludedWallets: 3 });
   });
 
+  it("reports the team's load test wallets apart, never as users", () => {
+    const team = teamWallets("teamA");
+    const test = new Set(["load1", "load2", "teamA"]);
+    const s = summarize([t("x", 10_000_000n), t("load1", 4_000_000n), t("load1", 2_000_000n), t("load2", 1_000_000n), t("teamA", 9_000_000n)], { total: 5, resolved: 0 }, team, test);
+    expect(s).toMatchObject({ trades: 1, wallets: 1, volumeMusdc: 10, testWallets: 2, testTrades: 3, testVolumeMusdc: 7 });
+  });
+
   it("answers zeros, not invented numbers, when nobody traded", () => {
-    expect(summarize([], { total: 0, resolved: 0 }, teamWallets(undefined))).toMatchObject({ trades: 0, wallets: 0, volumeMusdc: 0, firstTradeAt: null });
+    expect(summarize([], { total: 0, resolved: 0 }, teamWallets(undefined))).toMatchObject({ trades: 0, wallets: 0, volumeMusdc: 0, firstTradeAt: null, testWallets: 0, testTrades: 0 });
   });
 });
