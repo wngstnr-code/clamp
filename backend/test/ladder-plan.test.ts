@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { LadderMarket } from "@clamp/sdk";
 
-import { LADDER_MIN_TRADING_SECS, lpResidualsPending, planLadder, planResolve } from "../src/ladder.js";
+import { finalForecasts, LADDER_MIN_TRADING_SECS, lpResidualsPending, planLadder, planResolve } from "../src/ladder.js";
 
 const T = 1_800_000_000;
 const s = { center: 2_534_567n, startTs: T, closeTs: T + 82_800, expiryTs: T + 86_400 };
@@ -51,6 +51,28 @@ describe("ladder resolve plan", () => {
 
   it("keeps resolved markets so the worker's liquidity can still come out", () => {
     expect(planResolve([m("2027-01-16", 2_510_000n, true)], settled, T)).toHaveLength(1);
+  });
+});
+
+describe("ladder final forecast", () => {
+  const m = (date: string, strike: bigint, priceYes: number, resolved = false) => ({ date, strike, priceYes, resolved }) as LadderMarket;
+  const avg = 2_530_000n;
+
+  it("logs the implied expected average of an unresolved day next to its settled average", () => {
+    const day = [m("2027-01-16", 2_510_000n, 0.9), m("2027-01-16", 2_530_000n, 0.5), m("2027-01-16", 2_550_000n, 0.1)];
+    const [f] = finalForecasts(day.map((x) => ({ m: x, avg })));
+    // Symmetric prices around the middle strike: the forecast is the middle strike.
+    expect(f).toEqual({ date: "2027-01-16", expected: 2_530_000n, avg, markets: 3 });
+  });
+
+  it("skips a day once any of its markets is resolved, since its prices are gone", () => {
+    const day = [m("2027-01-16", 2_510_000n, 1, true), m("2027-01-16", 2_530_000n, 0.5)];
+    expect(finalForecasts(day.map((x) => ({ m: x, avg })))).toEqual([]);
+  });
+
+  it("gives one forecast per day", () => {
+    const all = [m("2027-01-16", 2_530_000n, 0.5), m("2027-01-17", 2_530_000n, 0.5), m("2027-01-17", 2_550_000n, 0.2)];
+    expect(finalForecasts(all.map((x) => ({ m: x, avg }))).map((f) => [f.date, f.markets])).toEqual([["2027-01-16", 1], ["2027-01-17", 2]]);
   });
 });
 
