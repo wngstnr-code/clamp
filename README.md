@@ -14,7 +14,7 @@ A public GPU rental price index on Solana, with Yes or No price markets on the p
 ![Supabase](https://img.shields.io/badge/data-Supabase-3ECF8E)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-**[Launch app](https://clampgpu.vercel.app)** | **[Price markets](https://clampgpu.vercel.app/markets)** | **[Live traction](https://clamp-backend.vercel.app/stats)** | **[Pitch video](https://youtu.be/Y5QJeGcI8tw)** | **[Technical video](https://youtu.be/xfcTEaabF3Q)** | **[Demo video](https://youtu.be/PhKu4WqLRS8)** | **[Backend health](https://clamp-backend.vercel.app/health)** | **[Program on Explorer](https://explorer.solana.com/address/wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC?cluster=devnet)** | **[Docs](docs/product-spec.md)**
+**[Launch app](https://clampgpu.vercel.app)** | **[Price markets](https://clampgpu.vercel.app/markets)** | **[Live trade counter](https://clamp-backend.vercel.app/stats)** | **[Pitch video](https://youtu.be/Y5QJeGcI8tw)** | **[Technical video](https://youtu.be/xfcTEaabF3Q)** | **[Demo video](https://youtu.be/PhKu4WqLRS8)** | **[Backend health](https://clamp-backend.vercel.app/health)** | **[Program on Explorer](https://explorer.solana.com/address/wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC?cluster=devnet)** | **[Docs](docs/product-spec.md)**
 
 <img src="docs/assets/clamp-banner.png" alt="Ride the GPU price waves. Or lock them." width="100%">
 
