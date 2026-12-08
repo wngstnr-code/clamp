@@ -14,7 +14,7 @@ A public GPU rental price index on Solana, with Yes or No price markets on the p
 ![Supabase](https://img.shields.io/badge/data-Supabase-3ECF8E)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-**[Launch app](https://clampgpu.vercel.app)** | **[Price markets](https://clampgpu.vercel.app/markets)** | **[Live traction](https://clamp-backend.vercel.app/stats)** | **[Demo video](https://youtu.be/PhKu4WqLRS8)** | **[Backend health](https://clamp-backend.vercel.app/health)** | **[Program on Explorer](https://explorer.solana.com/address/wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC?cluster=devnet)** | **[Docs](docs/product-spec.md)**
+**[Launch app](https://clampgpu.vercel.app)** | **[Price markets](https://clampgpu.vercel.app/markets)** | **[Live traction](https://clamp-backend.vercel.app/stats)** | **[Pitch video](https://youtu.be/Y5QJeGcI8tw)** | **[Demo video](https://youtu.be/PhKu4WqLRS8)** | **[Backend health](https://clamp-backend.vercel.app/health)** | **[Program on Explorer](https://explorer.solana.com/address/wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC?cluster=devnet)** | **[Docs](docs/product-spec.md)**
 
 <img src="docs/assets/clamp-banner.png" alt="Ride the GPU price waves. Or lock them." width="100%">
 
@@ -325,7 +325,7 @@ Check any index report against its raw provider files: `pnpm --filter @clamp/bac
 
 ## Try it
 
-Watch the [demo video](https://youtu.be/PhKu4WqLRS8) (1:37, real devnet state), then try it yourself:
+Watch the [pitch video](https://youtu.be/Y5QJeGcI8tw) (2:46, with a live devnet demo of the price markets and Bill Lock) or the earlier [demo video](https://youtu.be/PhKu4WqLRS8) (1:37), then try it yourself:
 
 1. Open https://clampgpu.vercel.app and connect a Solana wallet set to **devnet** (Phantom: Settings, Developer Settings, Testnet Mode, Solana Devnet).
 2. **Faucet**: get devnet SOL from the Solana faucet, then claim 1,000 tUSDC.
