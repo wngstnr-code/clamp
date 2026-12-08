@@ -7,6 +7,9 @@ export type TractionStats = {
   trades: number;
   wallets: number;
   volumeMusdc: number;
+  /** The team's own load test wallets, reported apart by the backend and never counted above. */
+  testWallets?: number;
+  testTrades?: number;
 };
 
 const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL ?? "https://clamp-backend.vercel.app";
@@ -62,6 +65,11 @@ export function Traction({ stats }: { stats: TractionStats | null }) {
         ) : (
           <p className="border-t-2 border-ink pt-7 text-[15px] text-ink-2">The numbers cannot be read right now. Try again in a minute.</p>
         )}
+        {stats?.testWallets ? (
+          <p className="-mt-8 text-sm text-muted">
+            Not counted above: {int(stats.testWallets)} test wallets the team runs to load test the markets ({int(stats.testTrades ?? 0)} trades).
+          </p>
+        ) : null}
       </div>
     </section>
   );
