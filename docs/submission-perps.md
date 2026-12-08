@@ -1,6 +1,6 @@
 # Submission text: Solana Perps and Prediction Markets hackathon
 
-Draft for the form (S2, issue #20). Main track plus the pm-AMM bounty. Fill the video links after S3. Check every number against `/stats` just before submitting.
+Draft for the form (S2, issue #20). The form needs a login, so its exact fields were not seen. Known from the site: GitHub repo, live demo, pitch video (max 3 min), technical video (max 5 min), team members by username, up to 3 sponsor tracks; at least one link; edits allowed until the deadline; one submission per team. The pm-AMM bounty also asks for "a short demo". Main track plus the pm-AMM bounty. Fill the video links after S3. Check every number against `/stats` just before submitting.
 
 ## Project name
 
@@ -54,4 +54,4 @@ GPU rent moves every hour, a compute budget does not. Clamp publishes an on-chai
 | Pitch video (max 3 min) | to fill after S3 |
 | Technical video (max 5 min) | to fill after W6, optional |
 | Tracks | Main track; Best use of the pm-AMM by PREDICT |
-| Team | AG (frontend), Wangsit (programs and backend) |
+| Team | AG (frontend), Wangsit (programs and backend); AG is invited by username in the form, so AG needs an account on hackathons.solana.com |
