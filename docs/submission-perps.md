@@ -78,7 +78,7 @@ CME Group launched compute futures on **5 October 2026**: the risk is real. But 
 | Series settled on-chain | **39** (17 H100 daily) |
 | pm-AMM ladder | 5 new markets with every H100 daily series; the first real day (8 December) resolved from the settled average $2.6681 (4 Yes, 1 No), the ladder had forecast $2.6637 |
 | Load test, 13 team wallets at once | 12 of 13 buys and sells passed, about 3 s each |
-| Outside traders | live from chain data at [/stats](https://clamp-backend.vercel.app/stats), team and test wallets left out |
+| Outside traders | none at submission (invites went out 8 December); live count from chain data at [/stats](https://clamp-backend.vercel.app/stats), team and test wallets left out |
 
 ## Built during this hackathon (from 7 December)
 The pm-AMM ladder (create, seed, resolve from the Clamp settlement, reclaim liquidity), the SDK `pm-amm` module with tests, `/markets`, the forecast panel and its log against the settled result, price market positions and claims, `/stats`, a backup mUSDC drip for when the faucet is capped, and hardening from live devnet tests (compute limits, accrue every tick, Helius RPC). The index, claim market, locks and vault came earlier (Dev3pack, 27 to 29 November, and before); the README separates them with dates.
@@ -88,7 +88,7 @@ Devnet and test tokens only. Our team runs the three reporters. The pm-AMM accep
 
 ## Links
 - **Live app:** [clampgpu.vercel.app](https://clampgpu.vercel.app) (price markets at `/markets`)
-- **Traction:** [clamp-backend.vercel.app/stats](https://clamp-backend.vercel.app/stats)
+- **Live trade counter, outside wallets only:** [clamp-backend.vercel.app/stats](https://clamp-backend.vercel.app/stats)
 - **Program (devnet, verified build):** `wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC`
 - **pm-AMM program used:** `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`
 - Built on **Helius RPC**
