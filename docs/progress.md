@@ -275,6 +275,14 @@ Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it
 
 ## Session log
 
+### 2026-12-08 10:00 WIB, W3 live: first ladder on devnet (Wangsit)
+
+- Cause of every `ladder:create` failure since 2026-12-07: the create transaction had a 400k compute limit, but `initialize_market` uses about 117k CU and `deposit_liquidity` about 453k CU (measured by simulation). Limit raised to 1.4M (`LADDER_CREATE_CU`, the pm-AMM SDK's own value for deposits; no priority fee, so no extra cost).
+- First ladder created from this laptop with the worker key: 5 markets for 2026-12-08 ($2.60 to $2.68, seeds 9890 to 4768 bps, 200 mUSDC each), e.g. `FZbt5qriciNh2Uukw1HZCMTfX9E6pwKxFfAm8RaZeBZZ`. The deployed tick still has the 400k limit until the fix is pushed; it skips today's day since all 5 markets exist, but tomorrow's ladder needs the push.
+- Backend tests: 4 test files failed locally on Node 24.1 (`@pm-amm/sdk` imports `BN` by name from the CommonJS `@anchor-lang/core`). Fixed for tests with `backend/vitest.config.ts` (inline `@pm-amm/sdk`): 59 passed. The same error breaks `pnpm --filter @clamp/backend ladder` and `tick` under `tsx` on this laptop; the Vercel build bundles and is not affected. Workaround used: esbuild bundle of `src/cli.ts`.
+- For AG (web, not changed): `web/src/lib/pm-amm.ts` sends swaps with a 400k compute limit, the pm-AMM SDK uses 1.4M for `swap`. A buy may fail the same way: test a real trade first, raise the limit if it fails.
+- Still open: `TEAM_WALLETS` in Vercel (`/stats` shows `excludedWallets: 1`), W4 resolve on Wed 9 Dec after the 00:16 settlement (needs the deployed tick), review of AG's W1 to W6 code, D-064 yes.
+
 ### 2026-12-07 18:30 WIB, W5 and W6 (AG, in Wangsit's area)
 
 - `/stats` from chain data, tested by unit tests and on 4 real pm-AMM swaps of other markets. The public devnet RPC answered 429 to batched `getParsedTransactions`, so the route reads transactions one by one and keeps them per signature.
