@@ -29,7 +29,13 @@ import type { StepResult } from "./tick.js";
 
 /** No new ladder market with less trading time than this left: it would barely trade. */
 export const LADDER_MIN_TRADING_SECS = 3_600;
-/** Compute limit of one create transaction (initialize plus deposit), the Solana maximum. */
+/** No accrue in the last minute of a market: the transaction could land after its end. */
+export const LADDER_ACCRUE_MARGIN_SECS = 60;
+/**
+ * Compute limit of the worker's pm-AMM transactions, the Solana maximum. The pm-AMM SDK's own `send.accrue` and
+ * `send.resolveMarket` use 400k, but an accrue after an hour without trades used more (devnet, 2026-12-08), and
+ * resolving accrues too.
+ */
 export const LADDER_CREATE_CU = 1_400_000;
 const LIQUIDITY_RAW = BigInt(LADDER_LIQUIDITY_MUSDC) * 1_000_000n;
 
@@ -113,6 +119,23 @@ export async function ladderStep(connection: Connection, worker: Keypair, store:
     // First wind down settled days: the mUSDC that comes back seeds the next ladder.
     // A failed read here must not stop today's ladder from being created.
     await resolveStep(connection, worker, all, markets, now, log).catch((e) => log({ action: "resolve", ok: false, detail: (e as Error).message.slice(0, 300) }));
+
+    // Accrue every open ladder market: the pm-AMM only updates reserves on a transaction, and the web quotes
+    // from the stored reserves, so a quiet market would quote stale prices as its liquidity shrinks.
+    const open = markets.filter((m) => !m.resolved && now < m.endTs - LADDER_ACCRUE_MARGIN_SECS);
+    if (open.length > 0) {
+      const client = await pmAmmClient(connection, new KeypairWallet(worker));
+      let accrued = 0;
+      for (const m of open) {
+        try {
+          await client.sendIxs([ComputeBudgetProgram.setComputeUnitLimit({ units: LADDER_CREATE_CU }), await client.ix.accrue({ market: m.address })]);
+          accrued++;
+        } catch (e) {
+          await log({ action: `accrue:${m.date}:${m.strike}`, ok: false, detail: (e as Error).message.slice(0, 300) });
+        }
+      }
+      if (accrued > 0) await log({ action: "accrue", ok: true, detail: `${accrued} open ladder markets` });
+    }
 
     const series = all.filter((s) => !s.settled && s.startTs <= now && now < s.closeTs).sort((a, b) => a.closeTs - b.closeTs)[0];
     const index = await getIndex(connection, CLASS_H100);
@@ -208,7 +231,12 @@ async function resolveStep(
         return false;
       }
     };
-    if (!m.resolved && !(await run("resolve", `${side.toUpperCase()}, settled average ${avg} vs strike ${m.strike}, ${m.address.toBase58()}`, () => client.send.resolveMarket(m.address, side))))
+    if (!m.resolved && !(await run("resolve", `${side.toUpperCase()}, settled average ${avg} vs strike ${m.strike}, ${m.address.toBase58()}`, async () =>
+          client.sendIxs([
+            ComputeBudgetProgram.setComputeUnitLimit({ units: LADDER_CREATE_CU }),
+            await client.ix.resolveMarket({ signer: worker.publicKey, market: m.address, side }),
+          ]),
+      )))
       continue;
     // After resolution the pm-AMM refuses withdraw_liquidity (MarketAlreadyResolved, tested on devnet 2026-12-08):
     // the LP takes its share as YES and NO through claim_lp_residuals, then claim_winnings pays the winning side
