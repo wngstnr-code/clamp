@@ -326,7 +326,8 @@ export function PositionsView() {
                         className="flex min-w-0 items-baseline justify-between gap-3 rounded-[20px] bg-surface-2 px-4 py-3 sm:flex-col sm:items-start sm:justify-start sm:gap-1 sm:p-4"
                       >
                         <span className="shrink-0 text-[13px] text-ink-2">{k}</span>
-                        <span className="truncate font-mono text-base sm:text-[19px]">{val}</span>
+                        {/* Wraps inside the pill: a narrow column (four stats next to the actions) cannot fit "8 Dec, 17:16 UTC" on one line. */}
+                        <span className="max-w-full font-mono text-base break-words sm:text-[19px]">{val}</span>
                       </div>
                     ))}
                   </div>
