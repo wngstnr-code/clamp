@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { LadderMarket } from "@clamp/sdk";
 
-import { LADDER_MIN_TRADING_SECS, planLadder, planResolve } from "../src/ladder.js";
+import { LADDER_MIN_TRADING_SECS, lpResidualsPending, planLadder, planResolve } from "../src/ladder.js";
 
 const T = 1_800_000_000;
 const s = { center: 2_534_567n, startTs: T, closeTs: T + 82_800, expiryTs: T + 86_400 };
@@ -51,5 +51,35 @@ describe("ladder resolve plan", () => {
 
   it("keeps resolved markets so the worker's liquidity can still come out", () => {
     expect(planResolve([m("2027-01-16", 2_510_000n, true)], settled, T)).toHaveLength(1);
+  });
+});
+
+// Stand-in for the pm-AMM's BN fields: only eq and isZero are used.
+type B = { v: bigint; eq(o: B): boolean; isZero(): boolean };
+const b = (v: bigint): B => ({ v, eq: (o) => o.v === v, isZero: () => v === 0n });
+
+describe("lp residuals", () => {
+  const market = { cumYesPerShare: b(500n), cumNoPerShare: b(700n) };
+  const lp = (yes: bigint, no: bigint, exYes = 0n, exNo = 0n, shares = 10n) => ({
+    shares: b(shares),
+    yesPerShareCheckpoint: b(yes),
+    noPerShareCheckpoint: b(no),
+    excessYes: b(exYes),
+    excessNo: b(exNo),
+  });
+
+  it("is pending while a checkpoint is behind the market", () => {
+    expect(lpResidualsPending(market, lp(0n, 0n))).toBe(true);
+    expect(lpResidualsPending(market, lp(500n, 600n))).toBe(true);
+  });
+
+  it("is done once both checkpoints caught up and no excess is left", () => {
+    expect(lpResidualsPending(market, lp(500n, 700n))).toBe(false);
+  });
+
+  it("stays pending while excess is left, also without shares", () => {
+    expect(lpResidualsPending(market, lp(500n, 700n, 1n))).toBe(true);
+    expect(lpResidualsPending(market, lp(0n, 0n, 0n, 3n, 0n))).toBe(true);
+    expect(lpResidualsPending(market, lp(0n, 0n, 0n, 0n, 0n))).toBe(false);
   });
 });
