@@ -81,7 +81,7 @@ CME Group launched compute futures on **5 October 2026**: the risk is real. But 
 | Outside traders | live from chain data at [/stats](https://clamp-backend.vercel.app/stats), team and test wallets left out |
 
 ## Built during this hackathon (from 7 December)
-The pm-AMM ladder (create, seed, resolve from the Clamp settlement, reclaim liquidity), the SDK `pm-amm` module with tests, `/markets`, the forecast panel, price market positions and claims, `/stats`, and hardening from live devnet tests (compute limits, accrue every tick, Helius RPC). The index, claim market, locks and vault came earlier (Dev3pack, 27 to 29 November, and before); the README separates them with dates.
+The pm-AMM ladder (create, seed, resolve from the Clamp settlement, reclaim liquidity), the SDK `pm-amm` module with tests, `/markets`, the forecast panel and its log against the settled result, price market positions and claims, `/stats`, a backup mUSDC drip for when the faucet is capped, and hardening from live devnet tests (compute limits, accrue every tick, Helius RPC). The index, claim market, locks and vault came earlier (Dev3pack, 27 to 29 November, and before); the README separates them with dates.
 
 ## Limits
 Devnet and test tokens only. Our team runs the three reporters. The pm-AMM accepts a resolve only from the market authority, so our worker key signs it; the average it uses comes from the Clamp program and anyone can recompute it. Not audited.
