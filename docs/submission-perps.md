@@ -18,6 +18,8 @@ GPU rent moves every hour, a compute budget does not. Clamp publishes an on-chai
 
 **The user and the problem.** AI teams, researchers and students rent GPUs by the hour on Vast.ai, RunPod, Akash and Nosana. The price of the same card moves with demand: the H100 rental price rose 22% in the month to 7 September 2026 (Akash report), and about 15% in 11 days in our own index. A small team cannot plan a month of compute and a GPU owner cannot plan next month's income.
 
+**What 12 GPU users told us.** From 1 to 8 December we interviewed 9 renters (students to a lab head, a startup, a software house, freelancers) and 3 owners (a Vast.ai host, a Nosana node operator, a render farm). 10 of 12 had been hurt by a price move; 9 would lock, 2 lean yes, 1 says no (their GPU bill is too small to matter). The need comes from fixed budgets: research grants, fixed price client contracts, quarterly IT budgets. "A certain price matters more than the cheapest price," said a master's student in an NLP lab. They also told us what is missing: an invoice for grant reports, less paid up front, and longer locks. These are interviews, not pilots.
+
 **Why now.** CME Group launched compute futures on 5 October 2026, so the market agrees this risk is real. But one contract is 730 GPU-hours and needs a broker account. A student or a small AI team renting a few hundred hours has nothing they can use. Clamp is the same protection, sized for them and open to anyone with a wallet.
 
 **What Clamp does.**
