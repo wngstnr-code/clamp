@@ -1,6 +1,6 @@
 # Plan: Solana Perps and Prediction Markets hackathon
 
-Written 2026-12-07. Status: **proposed** (D-064), waiting for a yes from AG and Wangsit. Tickets: GitHub issues #7 (W1) to #22 (S4), label `perps-hackathon`, in the order of the table in section 4.
+Written 2026-12-07. Status: **approved** (D-064, Wangsit 2026-12-08; AG proposed it). Tickets: GitHub issues #7 (W1) to #22 (S4), label `perps-hackathon`, in the order of the table in section 4.
 
 ## 1. The hackathon in short
 
@@ -26,7 +26,7 @@ Past winners on this site (Stocklana, Sep 2026): the top 4 showed working end-to
 | Demo and pitch 5.5 | Thorough and honest, but reads as a prototype | Pitch opens with the user and the market, limits stay honest but short (S2, S3) |
 | Clarity 6.9 | Fine | Keep the "lock your GPU bill" line, add the prediction market angle |
 
-## 3. Product decision (D-064, proposed)
+## 3. Product decision (D-064, approved)
 
 **The Clamp Index becomes the oracle and the pm-AMM becomes the market.** Clamp runs a ladder of binary pm-AMM markets on the GPU rental index: "Will the H100 average rental price for this period end above $X?", one market per strike. The worker creates the ladder for every new series and resolves it from the series settlement that is already computed on-chain. The existing claim market, pool, vault and locks stay as they are.
 
