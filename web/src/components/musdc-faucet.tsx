@@ -9,6 +9,17 @@ import { amount2 } from "@/lib/market";
 import { plainError } from "@/lib/pm-amm";
 import { Icon } from "./icon";
 
+const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL ?? "https://clamp-backend.vercel.app";
+// Refusals of the backend's POST /drip (docs/architecture.md section 5), in plain words.
+const DRIP_ERRORS: Record<string, string> = {
+  "invalid wallet": "This wallet address was not accepted.",
+  "team wallet": "Team wallets cannot use the backup drip.",
+  "already dripped": "This wallet already got its backup mUSDC.",
+  "daily cap reached": "The backup drip is used up for today. Try again tomorrow.",
+  "drip wallet is low": "The backup drip is refilling. Try again in an hour.",
+  busy: "The backup drip is busy. Try again in a minute.",
+};
+
 /** The small faucet card of the price markets page (12 · Price markets): mUSDC balance and a claim through the pm-AMM faucet. */
 export function MusdcFaucet() {
   const { connection } = useConnection();
@@ -17,10 +28,13 @@ export function MusdcFaucet() {
   const [balance, setBalance] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);
+  // The pm-AMM faucet refused or was unreachable: offer the backup drip (W8, issue #25).
+  const [faucetFailed, setFaucetFailed] = useState(false);
 
   useEffect(() => {
     setBalance(null);
     setMsg(null);
+    setFaucetFailed(false);
     if (!publicKey) return;
     let live = true;
     const ata = getAssociatedTokenAddressSync(MUSDC_MINT, publicKey);
@@ -56,9 +70,35 @@ export function MusdcFaucet() {
         setMsg({ ok: true, text: `${amount2(body.amount ?? 1000)} mUSDC sent. View transaction`, sig: body.signature });
       } else {
         setMsg({ ok: false, text: body.error ? plainError(body.error) : `The faucet answered ${res.status}. Try again in a minute.` });
+        setFaucetFailed(true);
       }
     } catch {
       setMsg({ ok: false, text: "The pm-AMM faucet cannot be reached right now. Try again in a minute." });
+      setFaucetFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const drip = async () => {
+    if (!publicKey) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      // No content-type header: a simple request needs no CORS preflight, which the deployed route does not answer.
+      const res = await fetch(`${BACKEND}/drip`, {
+        method: "POST",
+        body: JSON.stringify({ wallet: publicKey.toBase58() }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { signature?: string; error?: string };
+      if (res.ok && body.signature) {
+        setMsg({ ok: true, text: "20 mUSDC sent. View transaction", sig: body.signature });
+        setFaucetFailed(false);
+      } else {
+        setMsg({ ok: false, text: (body.error && DRIP_ERRORS[body.error]) ?? `The backup drip answered ${res.status}. Try again in a minute.` });
+      }
+    } catch {
+      setMsg({ ok: false, text: "The backup drip cannot be reached right now. Try again in a minute." });
     } finally {
       setBusy(false);
     }
@@ -101,6 +141,18 @@ export function MusdcFaucet() {
         ) : (
           <p className={`rounded-[14px] px-4 py-3 text-sm ${msg.ok ? "bg-[#dff3ea] text-up" : "bg-[#fbe7e3] text-down"}`}>{msg.text}</p>
         ))}
+      {publicKey && faucetFailed && (
+        <div className="flex items-center gap-4 rounded-[14px] bg-bg px-4 py-3">
+          <p className="min-w-0 flex-1 text-sm text-ink-2">Faucet capped? The Clamp team can send 20 mUSDC, once per wallet.</p>
+          <button
+            onClick={drip}
+            disabled={busy}
+            className="shrink-0 rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-line transition-colors enabled:hover:bg-ink enabled:hover:text-white enabled:hover:ring-ink disabled:opacity-60"
+          >
+            {busy ? "Sending..." : "Get 20 mUSDC"}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
