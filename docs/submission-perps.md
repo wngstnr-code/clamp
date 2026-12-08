@@ -10,7 +10,7 @@ The form has 5 steps (seen 8 December). Limits: Short Description 280 characters
 |---|---|---|
 | 1 | Project Name | Clamp |
 | 1 | Short Description | The one-liner above (170 characters) |
-| 1 | Full Description | The section "Description" above plus the "Links" paragraph (4983 characters with it) |
+| 1 | Full Description | The section "Description" above plus the "Links" paragraph (6171 characters with it; a YouTube link of about 28 characters still fits) |
 | 2 | GitHub Repository | https://github.com/wngstnr-code/clamp |
 | 2 | Demo URL | https://clampgpu.vercel.app (the live app; the demo video link goes in the Full Description and the README) |
 | 2 | Pitch Video URL | to fill after S3 |
@@ -59,7 +59,7 @@ GPU rent moves every hour, a compute budget does not. Clamp publishes an on-chai
 
 **Limits, stated plainly.** Devnet and test tokens only. Our team runs the three reporters. The pm-AMM accepts a resolve only from the market authority, so our worker key signs it; the average it uses is computed by the Clamp program and anyone can recompute it. Not audited.
 
-**Links.** Live app: https://clampgpu.vercel.app (price markets at /markets). Live traction from chain data: https://clamp-backend.vercel.app/stats. Program (devnet): wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC, verified build. pm-AMM program used: GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y. Demo video: (to fill). Built on Helius RPC.
+**Links.** Live app: https://clampgpu.vercel.app (price markets at /markets). Traction: https://clamp-backend.vercel.app/stats. Program (devnet): wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC, verified build. pm-AMM program used: GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y. Demo video: (to fill). Built on Helius RPC.
 ily series. Outside traders are counted live from chain data at https://clamp-backend.vercel.app/stats, team wallets left out. A load test with 13 team test wallets trading at once passed 12 of 13 buys and 12 of 13 sells in about 3 s each (the two refusals were the pm-AMM slippage guard); those wallets are reported apart and never counted as users.
 
 **Built during this hackathon (from 7 December 2026).** The pm-AMM price market ladder (creation, seeding, resolution from the Clamp settlement, liquidity reclaim), the SDK `pm-amm` module with tests, the `/markets` page, the forecast panel, price market positions and claims, `/stats` traction from chain data, and hardening found by live tests on devnet (compute limits, accrue every tick, a dedicated Helius RPC). The index, the claim market, the locks and the vault were built earlier (Dev3pack hackathon, 27 to 29 November, and before); the README separates them with dates.
