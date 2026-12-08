@@ -14,7 +14,7 @@ The form has 5 steps (seen 8 December). Limits: Short Description 280 characters
 | 2 | GitHub Repository | https://github.com/wngstnr-code/clamp |
 | 2 | Demo URL | https://clampgpu.vercel.app (the live app; there is no demo video field: the demo is inside the pitch video, and the full pm-AMM cycle is in the technical video) |
 | 2 | Pitch Video URL | https://youtu.be/Y5QJeGcI8tw |
-| 2 | Technical Video URL | to fill after W6 |
+| 2 | Technical Video URL | https://youtu.be/xfcTEaabF3Q |
 | 3 | How can judges reach you? | Wangsit fills it in the form (private, not in the repo) |
 | 3 | Invite Team Member by Username | AG's username on hackathons.solana.com (AG must register in this hackathon first) |
 | 4 | Bounty tracks | Best use of the pm-AMM by PREDICT. The OrbitFlare and Helius tracks are free RPC with "nothing to judge"; Helius asks to be mentioned, done in the Links paragraph |
@@ -74,9 +74,9 @@ CME Group launched compute futures on **5 October 2026**: the risk is real. But 
 ## Proof (devnet)
 | What | Number |
 |---|---|
-| Index updates on-chain | **3,790** since 18 November |
-| Series settled on-chain | **37** (16 H100 daily) |
-| pm-AMM ladder | 5 new markets with every H100 daily series |
+| Index updates on-chain | **3,894** since 18 November |
+| Series settled on-chain | **39** (17 H100 daily) |
+| pm-AMM ladder | 5 new markets with every H100 daily series; the first real day (8 December) resolved from the settled average $2.6681 (4 Yes, 1 No), the ladder had forecast $2.6637 |
 | Load test, 13 team wallets at once | 12 of 13 buys and sells passed, about 3 s each |
 | Outside traders | live from chain data at [/stats](https://clamp-backend.vercel.app/stats), team and test wallets left out |
 
@@ -88,6 +88,7 @@ Devnet and test tokens only. Our team runs the three reporters. The pm-AMM accep
 
 ## Links
 - **Pitch video:** https://youtu.be/Y5QJeGcI8tw
+- **Technical video:** https://youtu.be/xfcTEaabF3Q
 - **Live app:** [clampgpu.vercel.app](https://clampgpu.vercel.app) (price markets at `/markets`)
 - **Traction:** [clamp-backend.vercel.app/stats](https://clamp-backend.vercel.app/stats)
 - **Program (devnet, verified build):** `wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC`
@@ -106,6 +107,6 @@ Devnet and test tokens only. Our team runs the three reporters. The pm-AMM accep
 | Program (devnet) | `wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC` |
 | pm-AMM program used (devnet) | `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y` |
 | Pitch video (max 3 min) | https://youtu.be/Y5QJeGcI8tw |
-| Technical video (max 5 min) | to fill after W6, optional |
+| Technical video (max 5 min) | https://youtu.be/xfcTEaabF3Q |
 | Tracks | Main track; Best use of the pm-AMM by PREDICT |
 | Team | AG (frontend), Wangsit (programs and backend); AG is invited by username in the form, so AG needs an account on hackathons.solana.com |
