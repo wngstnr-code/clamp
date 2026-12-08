@@ -1,6 +1,6 @@
 "use client";
 
-import { TUSDC_MINT } from "@clamp/sdk";
+import { MUSDC_MINT, TUSDC_MINT } from "@clamp/sdk";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import Link from "next/link";
@@ -17,18 +17,21 @@ const LINKS = [
   ["Positions", "/positions"],
 ] as const;
 
-/** tUSDC balance of the connected wallet. Hidden until a wallet is connected and the balance is read. */
-function Balance() {
+/**
+ * Balance of the connected wallet in the token the page trades: mUSDC on the price markets page (pm-AMM), tUSDC elsewhere.
+ * Hidden until a wallet is connected and the balance is read.
+ */
+function Balance({ musdc }: { musdc: boolean }) {
   const { connection } = useConnection();
   const { publicKey } = useWallet();
-  const [tusdc, setTusdc] = useState<number | null>(null);
+  const [amount, setAmount] = useState<number | null>(null);
 
   useEffect(() => {
-    setTusdc(null);
+    setAmount(null);
     if (!publicKey) return;
     let live = true;
-    const ata = getAssociatedTokenAddressSync(TUSDC_MINT, publicKey);
-    // A missing token account means the wallet holds no tUSDC yet.
+    const ata = getAssociatedTokenAddressSync(musdc ? MUSDC_MINT : TUSDC_MINT, publicKey);
+    // A missing token account means the wallet holds none of the token yet.
     const read = () =>
       connection
         .getTokenAccountBalance(ata, "confirmed")
@@ -36,7 +39,7 @@ function Balance() {
           (b) => b.value.uiAmount ?? 0,
           () => 0,
         )
-        .then((v) => live && setTusdc(v));
+        .then((v) => live && setAmount(v));
     read();
     // Re-read after any change to the account (lock, trade, vault, faucet), also when the faucet creates it.
     const sub = connection.onAccountChange(ata, read, { commitment: "confirmed" });
@@ -44,16 +47,16 @@ function Balance() {
       live = false;
       connection.removeAccountChangeListener(sub);
     };
-  }, [connection, publicKey]);
+  }, [connection, publicKey, musdc]);
 
-  if (tusdc === null) return null;
+  if (amount === null) return null;
   return (
     <span className="hidden h-10 items-center rounded-full bg-surface-2 px-4 font-mono text-sm xl:flex">
-      {tusdc.toLocaleString("en-US", {
+      {amount.toLocaleString("en-US", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       })}{" "}
-      tUSDC
+      {musdc ? "mUSDC" : "tUSDC"}
     </span>
   );
 }
@@ -98,7 +101,7 @@ export function AppNav() {
             <Icon name="flask-conical" className="size-4" />
             <span className="hidden sm:inline">Devnet</span>
           </span>
-          <Balance />
+          <Balance musdc={path === "/markets"} />
           <WalletButton />
         </div>
       </nav>
