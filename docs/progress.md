@@ -217,6 +217,7 @@ Checked: `anchor build`, 89 Rust tests, 74 SDK tests, 23 backend tests, clippy, 
 
 ## Known issues and limits
 
+- **high** (2026-12-08): every read and trade goes through the public devnet RPC, which answers 429 under load and on shared hosting IPs (`/stats` on Vercel; 13 concurrent trades from one IP all failed). Fix: a dedicated RPC URL in both Vercel projects (Wangsit section).
 - **medium** (2026-12-07): ladder liquidity and user mUSDC come only from the pm-AMM team's devnet faucet, which has a shared daily cap ("daily cap, try again in 9 h" seen at ~17:30 WIB). If it stays capped, no ladder and no trades. Mitigation: claim early each day; ask the pm-AMM team for a larger allowance for the worker.
 
 
