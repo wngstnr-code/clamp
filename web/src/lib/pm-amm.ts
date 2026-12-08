@@ -20,7 +20,8 @@ export async function ladderBalances(connection: Connection, m: LadderMarket, ow
 async function send(connection: Connection, wallet: AnchorWallet, ixs: TransactionInstruction[]) {
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
   const tx = new Transaction({ feePayer: wallet.publicKey, blockhash, lastValidBlockHeight }).add(
-    ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
+    // A swap alone used over 352k CU on devnet (2026-12-08); the pm-AMM SDK uses the 1.4M maximum too.
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
     ...ixs,
   );
   const sig = await connection.sendRawTransaction((await wallet.signTransaction(tx)).serialize());
