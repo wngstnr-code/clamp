@@ -10,7 +10,7 @@ The form has 5 steps (seen 8 December). Limits: Short Description 280 characters
 |---|---|---|
 | 1 | Project Name | Clamp |
 | 1 | Short Description | The one-liner above (170 characters) |
-| 1 | Full Description | The section "Description" above plus the "Links" paragraph (4705 characters; room for the video links) |
+| 1 | Full Description | The section "Description" above plus the "Links" paragraph (under the form's 5,000 character limit; the videos have their own fields) |
 | 2 | GitHub Repository | https://github.com/wngstnr-code/clamp |
 | 2 | Demo URL | https://clampgpu.vercel.app (the live app; there is no demo video field: the demo is inside the pitch video, and the full pm-AMM cycle is in the technical video) |
 | 2 | Pitch Video URL | https://youtu.be/Y5QJeGcI8tw |
@@ -87,8 +87,6 @@ The pm-AMM ladder (create, seed, resolve from the Clamp settlement, reclaim liqu
 Devnet and test tokens only. Our team runs the three reporters. The pm-AMM accepts a resolve only from the market authority, so our worker key signs it; the average it uses comes from the Clamp program and anyone can recompute it. Not audited.
 
 ## Links
-- **Pitch video:** https://youtu.be/Y5QJeGcI8tw
-- **Technical video:** https://youtu.be/xfcTEaabF3Q
 - **Live app:** [clampgpu.vercel.app](https://clampgpu.vercel.app) (price markets at `/markets`)
 - **Traction:** [clamp-backend.vercel.app/stats](https://clamp-backend.vercel.app/stats)
 - **Program (devnet, verified build):** `wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC`
