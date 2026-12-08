@@ -32,7 +32,7 @@ A public GPU rental price index on Solana, with Yes or No price markets on the p
 | Users | Outside wallets, trades and volume counted live from chain data: [`/stats`](https://clamp-backend.vercel.app/stats) |
 | Why Solana | [Why Solana](#why-solana) |
 | Why the pm-AMM | [Why the pm-AMM](#why-the-pm-amm) |
-| Quality | Verified build of the deployed program ([how to check](#verify-the-deployed-program)), 112 Rust, 95 SDK and 63 backend tests, every limit stated in [Limits](#limits) |
+| Quality | Verified build of the deployed program ([how to check](#verify-the-deployed-program)), 111 Rust, 137 SDK and 63 backend tests, every limit stated in [Limits](#limits) |
 | New in this hackathon | [Built during the Solana Perps and Prediction Markets hackathon](#built-during-the-solana-perps-and-prediction-markets-hackathon) |
 
 ## The problem and why now
@@ -252,7 +252,7 @@ sequenceDiagram
 | Settlement | Computed on-chain from the index running sums. Gaps longer than two hours do not count, so a dead oracle cannot fill a period with an old price. 18 of 18 settled series match a browser recomputation (29 November 2026). |
 | Source verification | Verifiable build. The deployed program hash matches the repo (command below). |
 | Upgradeability | The program is upgradeable on devnet, with the deployer as upgrade authority. Mainnet needs a timelock or a frozen program. |
-| Testing | 111 Rust tests (unit and LiteSVM), 137 SDK tests, 59 backend tests. |
+| Testing | 111 Rust tests (unit and LiteSVM), 137 SDK tests, 63 backend tests. |
 | External audit | **Not done** |
 
 ### Verify the deployed program
