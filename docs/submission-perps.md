@@ -77,14 +77,13 @@ CME Group launched compute futures on **5 October 2026**: the risk is real. But 
 | Index updates on-chain | **3,894** since 18 November |
 | Series settled on-chain | **39** (17 H100 daily) |
 | pm-AMM ladder | 5 new markets with every H100 daily series; the first real day (8 December) resolved from the settled average $2.6681 (4 Yes, 1 No), the ladder had forecast $2.6637 |
-| Load test, 13 team wallets at once | 12 of 13 buys and sells passed, about 3 s each |
 | Outside traders | none at submission (invites sent 8 December); live count from chain data at [/stats](https://clamp-backend.vercel.app/stats), team and test wallets excluded |
 
 ## Built during this hackathon (from 7 December)
-The pm-AMM ladder (create, seed, resolve from the Clamp settlement, reclaim liquidity), the SDK `pm-amm` module with tests, `/markets`, the forecast panel and its log against the settled result, price market positions and claims, `/stats`, a backup mUSDC drip for when the faucet is capped, and hardening from live devnet tests (compute limits, accrue every tick, Helius RPC). The index, claim market, locks and vault came earlier (Dev3pack, 27 to 29 November, and before); the README separates them with dates.
+The pm-AMM ladder (create, seed, resolve from the Clamp settlement, reclaim liquidity), the SDK `pm-amm` module with tests, `/markets`, the forecast panel and its log against the settled result, price market positions and claims, `/stats`, a backup mUSDC drip, and hardening from live devnet tests. The index, claim market, locks and vault came earlier (Dev3pack, 27 to 29 November, and before), dated in the README.
 
 ## Limits
-Devnet and test tokens only. Our team runs the three reporters. The pm-AMM accepts a resolve only from the market authority, so our worker key signs it; the average it uses comes from the Clamp program and anyone can recompute it. Not audited.
+Devnet and test tokens only. Our team runs the three reporters. The pm-AMM accepts a resolve only from the market authority, so our worker key signs it; the average it uses comes from the Clamp program and anyone can recompute it. Price markets cover only the H100, rented by 1 of our 12 interviewees (6 rent an indexed class). Next: A100 and L40S ladders, weekly and monthly averages, and a Bill Lock link. Not audited.
 
 ## Links
 - **Live app:** [clampgpu.vercel.app](https://clampgpu.vercel.app) (price markets at `/markets`)
