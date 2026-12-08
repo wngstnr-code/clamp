@@ -55,6 +55,8 @@ export function MusdcFaucet() {
     };
   }, [connection, publicKey]);
 
+  const OFFLINE = "The shared pm-AMM faucet is offline. Use Get 20 mUSDC below instead.";
+
   const claim = async () => {
     if (!publicKey) return;
     setBusy(true);
@@ -69,11 +71,14 @@ export function MusdcFaucet() {
       if (res.ok && body.signature) {
         setMsg({ ok: true, text: `${amount2(body.amount ?? 1000)} mUSDC sent. View transaction`, sig: body.signature });
       } else {
-        setMsg({ ok: false, text: body.error ? plainError(body.error) : `The faucet answered ${res.status}. Try again in a minute.` });
+        // 402: the sponsor turned the faucet deployment off, so a retry will not help.
+        const text = body.error ? plainError(body.error) : res.status === 402 ? OFFLINE : `The faucet answered ${res.status}. Try again in a minute.`;
+        setMsg({ ok: false, text });
         setFaucetFailed(true);
       }
     } catch {
-      setMsg({ ok: false, text: "The pm-AMM faucet cannot be reached right now. Try again in a minute." });
+      // A disabled deployment fails the CORS preflight, so the browser only sees a network error.
+      setMsg({ ok: false, text: OFFLINE });
       setFaucetFailed(true);
     } finally {
       setBusy(false);
