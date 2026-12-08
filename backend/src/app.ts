@@ -174,10 +174,12 @@ app.get("/stats", cors({ origin: "*", allowMethods: ["GET"] }), async (c) => {
 
 /**
  * Test drip (W8): 20 devnet mUSDC from the worker for a wallet the pm-AMM faucet turns away (shared daily cap).
- * Once per wallet, 40 a day in total, never below one ladder of seed liquidity. Any origin: it only sends test
+ * Once per wallet, 40 a day in total, never below a 300 mUSDC reserve. Any origin: it only sends test
  * tokens to the given public key and needs no secret of the caller.
  */
-app.post("/drip", cors({ origin: "*", allowMethods: ["POST"] }), async (c) => {
+// The browser sends a CORS preflight for a JSON body: answer it on every method of the path.
+app.use("/drip", cors({ origin: "*", allowMethods: ["POST", "OPTIONS"], allowHeaders: ["content-type"] }));
+app.post("/drip", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { wallet?: unknown };
   if (typeof body.wallet !== "string") return c.json({ error: "invalid wallet" }, 400);
   const { connection, worker, store } = context();

@@ -1,7 +1,7 @@
 // Test drip (W8): a small amount of devnet mUSDC from the worker, for a wallet that cannot get any from the
 // pm-AMM faucet because its shared daily cap is used up. Devnet test tokens only: the worker holds no real funds.
 
-import { LADDER_LIQUIDITY_MUSDC, MUSDC_MINT } from "@clamp/sdk";
+import { MUSDC_MINT } from "@clamp/sdk";
 import {
   createAssociatedTokenAccountIdempotentInstruction,
   createTransferCheckedInstruction,
@@ -15,8 +15,12 @@ import type { Store } from "./store.js";
 export const DRIP_MUSDC = 20;
 /** Drips per UTC day, all wallets together: new wallets are free, so this bounds what the drip can lose. */
 export const DRIP_DAILY_CAP = 40;
-/** The worker keeps one full ladder of seed liquidity (five markets) before it drips anything. */
-export const DRIP_RESERVE_MUSDC = 5 * LADDER_LIQUIDITY_MUSDC;
+/**
+ * The worker keeps this much before it drips anything. The next ladder is paid by the liquidity that comes back
+ * from the open one when it resolves, so the reserve only covers what the worker's LP position may lose to
+ * traders (spent 1,000 seed on 8 December, about 1,550 came back).
+ */
+export const DRIP_RESERVE_MUSDC = 300;
 /** What the worker keeps for drips above the reserve: twenty drips. */
 export const DRIP_BUFFER_MUSDC = 20 * DRIP_MUSDC;
 const DECIMALS = 6;
