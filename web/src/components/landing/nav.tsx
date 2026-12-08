@@ -4,6 +4,7 @@ const LINKS = [
   ["How it works", "#how-it-works"],
   ["Index", "/prices"],
   ["Locks", "/lock/bill"],
+  ["Markets", "/markets"],
   ["Vault", "/vault"],
   ["GitHub", "https://github.com/wngstnr-code/clamp"],
 ] as const;
