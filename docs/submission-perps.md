@@ -88,7 +88,7 @@ Devnet and test tokens only. Our team runs the three reporters. The pm-AMM accep
 
 ## Links
 - **Live app:** [clampgpu.vercel.app](https://clampgpu.vercel.app) (price markets at `/markets`)
-- **Live trade counter, outside wallets only:** [clamp-backend.vercel.app/stats](https://clamp-backend.vercel.app/stats)
+- **Live trade counter (outside wallets):** [clamp-backend.vercel.app/stats](https://clamp-backend.vercel.app/stats)
 - **Program (devnet, verified build):** `wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC`
 - **pm-AMM program used:** `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`
 - Built on **Helius RPC**
