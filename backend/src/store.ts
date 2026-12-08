@@ -122,6 +122,13 @@ export class Store {
     if (error) console.error(`crank_runs: ${error.message}`);
   }
 
+  /** Time of the latest index update on chain, as mirrored in `index_updates`. */
+  async lastIndexUpdate(): Promise<string | null> {
+    const { data, error } = await this.db.from("index_updates").select("ts").order("ts", { ascending: false }).limit(1);
+    if (error) throw new Error(`last index update: ${error.message}`);
+    return (data?.[0]?.ts as string | undefined) ?? null;
+  }
+
   async lastSuccess(prefix: string): Promise<string | null> {
     const { data, error } = await this.db
       .from("crank_runs")

@@ -135,7 +135,9 @@ app.get("/health", async (c) => {
   const env = loadEnv();
   if (!env.supabaseUrl || !env.supabaseServiceKey) return c.json({ ok: false, error: "not configured" }, 500);
   const store = Store.connect(env.supabaseUrl, env.supabaseServiceKey);
-  const lastReport = await store.lastSuccess("report");
+  // The latest index update, not the latest ok report row: a report row can be marked failed when its logs
+  // could not be read back although the update landed (W10).
+  const lastReport = (await store.lastIndexUpdate()) ?? (await store.lastSuccess("report"));
   // Host only: the RPC URL may carry an API key.
   const rpcHost = (() => {
     try {
