@@ -288,6 +288,14 @@ Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it
 
 ## Session log
 
+### 2026-12-08 20:00 WIB, videos and SDK test fix (Wangsit)
+
+- SDK test suite was broken: `test/pm-amm.test.ts` failed to load (`@pm-amm/sdk` is ESM and imports `BN` by name from the CommonJS `@anchor-lang/core`), so its tests never ran. Fix: `packages/sdk/vitest.config.mts` inlines `@pm-amm/sdk`. Now 137 SDK tests pass (12 files); backend 63 pass. Not committed yet.
+- Rust tests not rerun today: `anchor build` failed because the disk was full while it unpacked platform-tools. Rerun once the disk has room.
+- Real outputs for the technical video (local, `video/` is gitignored): `verify` of report `2SkXK9MV...` matches all four sources; `get-program-hash` on devnet is `6e926b1c...0e1f`, the same as the logged build of `858bc57`.
+- Pitch screen captures from a local dev server with the devnet test wallet (team wallet, not counted): a Yes buy of 5 mUSDC on the $2.66 market (69% to 71%), and a Bill Lock of 16.90 tUSDC from the bill file. `next build` fails locally on `/api/nosana-markets` (static generation took over 60 s); not checked on Vercel.
+- Next: the user records the pitch and the technical voice; after 00:16 WIB check the first ladder resolve and claims for the technical video; links into the form and README before 03:00 WIB.
+
 ### 2026-12-08 10:00 WIB, W3 live: first ladder on devnet (Wangsit)
 
 - Cause of every `ladder:create` failure since 2026-12-07: the create transaction had a 400k compute limit, but `initialize_market` uses about 117k CU and `deposit_liquidity` about 453k CU (measured by simulation). Limit raised to 1.4M (`LADDER_CREATE_CU`, the pm-AMM SDK's own value for deposits; no priority fee, so no extra cost).
