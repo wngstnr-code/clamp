@@ -13,7 +13,7 @@ The form has 5 steps (seen 8 December). Limits: Short Description 280 characters
 | 1 | Full Description | The section "Description" above plus the "Links" paragraph (4705 characters; room for the video links) |
 | 2 | GitHub Repository | https://github.com/wngstnr-code/clamp |
 | 2 | Demo URL | https://clampgpu.vercel.app (the live app; there is no demo video field: the demo is inside the pitch video, and the full pm-AMM cycle is in the technical video) |
-| 2 | Pitch Video URL | to fill after S3 |
+| 2 | Pitch Video URL | https://youtu.be/Y5QJeGcI8tw |
 | 2 | Technical Video URL | to fill after W6 |
 | 3 | How can judges reach you? | Wangsit fills it in the form (private, not in the repo) |
 | 3 | Invite Team Member by Username | AG's username on hackathons.solana.com (AG must register in this hackathon first) |
@@ -87,6 +87,7 @@ The pm-AMM ladder (create, seed, resolve from the Clamp settlement, reclaim liqu
 Devnet and test tokens only. Our team runs the three reporters. The pm-AMM accepts a resolve only from the market authority, so our worker key signs it; the average it uses comes from the Clamp program and anyone can recompute it. Not audited.
 
 ## Links
+- **Pitch video:** https://youtu.be/Y5QJeGcI8tw
 - **Live app:** [clampgpu.vercel.app](https://clampgpu.vercel.app) (price markets at `/markets`)
 - **Traction:** [clamp-backend.vercel.app/stats](https://clamp-backend.vercel.app/stats)
 - **Program (devnet, verified build):** `wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC`
@@ -104,7 +105,7 @@ Devnet and test tokens only. Our team runs the three reporters. The pm-AMM accep
 | Live traction | https://clamp-backend.vercel.app/stats |
 | Program (devnet) | `wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC` |
 | pm-AMM program used (devnet) | `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y` |
-| Pitch video (max 3 min) | to fill after S3 |
+| Pitch video (max 3 min) | https://youtu.be/Y5QJeGcI8tw |
 | Technical video (max 5 min) | to fill after W6, optional |
 | Tracks | Main track; Best use of the pm-AMM by PREDICT |
 | Team | AG (frontend), Wangsit (programs and backend); AG is invited by username in the form, so AG needs an account on hackathons.solana.com |
