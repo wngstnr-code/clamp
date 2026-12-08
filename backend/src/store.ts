@@ -129,6 +129,25 @@ export class Store {
     return (data?.[0]?.ts as string | undefined) ?? null;
   }
 
+  /** True when a run with exactly this action succeeded. */
+  async hasSuccess(action: string): Promise<boolean> {
+    const { count, error } = await this.db.from("crank_runs").select("id", { count: "exact", head: true }).eq("ok", true).eq("action", action);
+    if (error) throw new Error(`has success: ${error.message}`);
+    return (count ?? 0) > 0;
+  }
+
+  /** Successful runs whose action starts with `prefix`, since `since`. */
+  async countSuccess(prefix: string, since: Date): Promise<number> {
+    const { count, error } = await this.db
+      .from("crank_runs")
+      .select("id", { count: "exact", head: true })
+      .eq("ok", true)
+      .like("action", `${prefix}%`)
+      .gte("ts", since.toISOString());
+    if (error) throw new Error(`count success: ${error.message}`);
+    return count ?? 0;
+  }
+
   async lastSuccess(prefix: string): Promise<string | null> {
     const { data, error } = await this.db
       .from("crank_runs")

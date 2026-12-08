@@ -9,6 +9,7 @@ import { cors } from "hono/cors";
 
 import { BillError, billWindow, earningsRequest, providerKey, runpodBill, vastBill, vastEarnings, type Fetch } from "./bill-proxy.js";
 import { ARCHIVE_MAX_AGE_SECS, ARCHIVE_MAX_BYTES, verifyArchive } from "./archive-auth.js";
+import { drip } from "./drip.js";
 import { loadEnv } from "./env.js";
 import { Store } from "./store.js";
 import { crankStep, mirrorStep } from "./crank.js";
@@ -169,6 +170,20 @@ app.get("/stats", cors({ origin: "*", allowMethods: ["GET"] }), async (c) => {
   }
   c.header("Cache-Control", "public, max-age=60");
   return c.json({ ...statsCache.stats, stale: false });
+});
+
+/**
+ * Test drip (W8): 20 devnet mUSDC from the worker for a wallet the pm-AMM faucet turns away (shared daily cap).
+ * Once per wallet, 40 a day in total, never below one ladder of seed liquidity. Any origin: it only sends test
+ * tokens to the given public key and needs no secret of the caller.
+ */
+app.post("/drip", cors({ origin: "*", allowMethods: ["POST"] }), async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { wallet?: unknown };
+  if (typeof body.wallet !== "string") return c.json({ error: "invalid wallet" }, 400);
+  const { connection, worker, store } = context();
+  const r = await drip(connection, worker, store, body.wallet.trim(), teamWallets(process.env.TEAM_WALLETS));
+  if ("error" in r) return c.json(r, r.error === "invalid wallet" ? 400 : 429);
+  return c.json(r);
 });
 
 app.post("/cron/tick", async (c) => {
