@@ -13,7 +13,7 @@ import {
   sharesMintPda,
   type VaultView,
 } from "@clamp/sdk";
-import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
+import { useAnchorWallet, useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import Image from "next/image";
@@ -84,10 +84,46 @@ function Header({ worth, indexTs, now }: { worth?: number; indexTs?: number; now
   );
 }
 
+/** Shapes of the page (head, a lock card, the claims table) while the first reads come in. No numbers are guessed. */
+function Skeleton() {
+  return (
+    <div aria-busy className="animate-pulse">
+      <div className="flex flex-wrap items-end justify-between gap-6 px-2 pt-6 pb-6">
+        <div className="flex flex-col gap-3">
+          <div className="h-14 w-64 rounded-2xl bg-line" />
+          <div className="h-5 w-80 max-w-full rounded-full bg-line" />
+        </div>
+        <div className="flex flex-col items-end gap-2">
+          <div className="h-4 w-20 rounded-full bg-line" />
+          <div className="h-10 w-52 rounded-2xl bg-line" />
+        </div>
+      </div>
+      {[0, 1].map((i) => (
+        <section key={i} className="mt-8 flex flex-col gap-4">
+          <div className="mx-2 h-8 w-40 rounded-xl bg-line" />
+          <div className="flex flex-col gap-4 rounded-[36px] bg-surface p-6 md:p-7">
+            <div className="h-7 w-72 max-w-full rounded-xl bg-surface-2" />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {[0, 1, 2, 3].map((j) => (
+                <div key={j} className="h-[76px] rounded-[20px] bg-surface-2" />
+              ))}
+            </div>
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 /** Everything the connected wallet holds: locks, claims per series, vault shares. */
 export function PositionsView() {
   const { connection } = useConnection();
   const wallet = useAnchorWallet();
+  // The wallet picked last time, restored from local storage: auto-connect is still running while it is set and
+  // nothing is connected (a failed auto-connect clears it). Read only after mount, the server cannot know it.
+  const { wallet: picked } = useWallet();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const { setVisible } = useWalletModal();
   const [data, setData] = useState<Data | null | "error">(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -151,6 +187,7 @@ export function PositionsView() {
 
   const now = Math.floor(Date.now() / 1000);
 
+  if (!wallet && (!mounted || picked)) return <Skeleton />;
   if (!wallet)
     return (
       <>
@@ -168,13 +205,7 @@ export function PositionsView() {
         </section>
       </>
     );
-  if (data === null)
-    return (
-      <>
-        <Header now={now} />
-        <div className="h-[420px] animate-pulse rounded-[36px] bg-surface" />
-      </>
-    );
+  if (data === null) return <Skeleton />;
   if (data === "error")
     return (
       <>
@@ -223,12 +254,11 @@ export function PositionsView() {
   if (empty)
     return (
       <>
-        <Header worth={0} indexTs={data.indexTs} now={now} />
-        {/* Reads the price market shares; renders nothing while there are none. */}
+        {/* Until the price market shares are read the page is not known to be empty: keep the skeleton. */}
+        {pmCount === null ? <Skeleton /> : <Header worth={0} indexTs={data.indexTs} now={now} />}
+        {/* Reads the price market shares; renders nothing while there are none. Same place in both cases, so it never remounts. */}
         <LadderPositions onCount={setPmCount} />
-        {pmCount === null ? (
-          <div className="h-[420px] animate-pulse rounded-[36px] bg-surface" />
-        ) : (
+        {pmCount !== null && (
           <section className="flex flex-col items-center gap-4 rounded-[36px] bg-surface px-6 py-14 text-center">
             <Image src="/landing/clam-renter.jpg" alt="" width={96} height={96} className="size-24 rounded-full object-cover" />
             <h2 className="text-[32px] font-extrabold">No positions yet</h2>
