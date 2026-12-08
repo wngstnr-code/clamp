@@ -17,6 +17,8 @@ export const DRIP_MUSDC = 20;
 export const DRIP_DAILY_CAP = 40;
 /** The worker keeps one full ladder of seed liquidity (five markets) before it drips anything. */
 export const DRIP_RESERVE_MUSDC = 5 * LADDER_LIQUIDITY_MUSDC;
+/** What the worker keeps for drips above the reserve: twenty drips. */
+export const DRIP_BUFFER_MUSDC = 20 * DRIP_MUSDC;
 const DECIMALS = 6;
 const raw = (musdc: number) => BigInt(musdc) * 10n ** BigInt(DECIMALS);
 

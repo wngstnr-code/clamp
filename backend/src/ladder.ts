@@ -25,6 +25,7 @@ import {
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { ComputeBudgetProgram, type Connection, type Keypair } from "@solana/web3.js";
 
+import { DRIP_BUFFER_MUSDC, DRIP_RESERVE_MUSDC } from "./drip.js";
 import type { Store } from "./store.js";
 import type { StepResult } from "./tick.js";
 
@@ -110,7 +111,7 @@ async function musdcBalance(connection: Connection, owner: Keypair): Promise<big
 }
 
 /** One faucet claim for the worker (1,000 mUSDC, at most once an hour). Returns a short result text. */
-async function claimFaucet(worker: Keypair): Promise<string> {
+export async function claimFaucet(worker: Keypair): Promise<string> {
   const res = await fetch(MUSDC_FAUCET_URL, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -152,6 +153,9 @@ export async function ladderStep(connection: Connection, worker: Keypair, store:
       }
       if (accrued > 0) await log({ action: "accrue", ok: true, detail: `${accrued} open ladder markets` });
     }
+
+    // After the resolve step (which brings the seed back) and before the next ladder: a failed top-up never stops it.
+    await topUpStep(connection, worker, store, log).catch(() => undefined);
 
     const series = all.filter((s) => !s.settled && s.startTs <= now && now < s.closeTs).sort((a, b) => a.closeTs - b.closeTs)[0];
     const index = await getIndex(connection, CLASS_H100);
@@ -208,6 +212,22 @@ export async function ladderStep(connection: Connection, worker: Keypair, store:
     await log({ action: "plan", ok: false, detail: (e as Error).message.slice(0, 300) });
   }
   return results;
+}
+
+/**
+ * Keeps mUSDC for the test drip (W8) above the ladder's seed reserve: one faucet claim at most an hour, only
+ * below reserve plus buffer. The faucet's shared daily cap is what the drip is for, so the worker fills up
+ * while the faucet still pays out.
+ */
+async function topUpStep(connection: Connection, worker: Keypair, store: Store | null, log: (r: StepResult) => Promise<void>): Promise<void> {
+  if ((await musdcBalance(connection, worker)) >= BigInt(DRIP_RESERVE_MUSDC + DRIP_BUFFER_MUSDC) * 1_000_000n) return;
+  const last = store ? await store.lastSuccess("ladder:faucet") : null;
+  if (last && Date.now() - Date.parse(last) < 3_600_000) return;
+  try {
+    await log({ action: "faucet", ok: true, detail: "drip reserve", signature: await claimFaucet(worker) });
+  } catch (e) {
+    await log({ action: "faucet", ok: false, detail: `drip reserve: ${(e as Error).message.slice(0, 280)}` });
+  }
 }
 
 /**
