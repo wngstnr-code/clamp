@@ -6,7 +6,7 @@ const M = 1_000_000n;
 const ok = { wallet: "W1", valid: true, team: new Set<string>(["T1"]), dripped: false, today: 0, balance: BigInt(DRIP_RESERVE_MUSDC + DRIP_MUSDC) * M };
 
 describe("drip refusal", () => {
-  it("lets a new outside wallet through while the worker keeps one ladder of seed liquidity", () => {
+  it("lets a new outside wallet through while the worker keeps its reserve", () => {
     expect(dripRefusal(ok)).toBeNull();
   });
 
@@ -21,7 +21,7 @@ describe("drip refusal", () => {
     expect(dripRefusal({ ...ok, today: DRIP_DAILY_CAP })).toBe("daily cap reached");
   });
 
-  it("never drips into the ladder's seed reserve", () => {
+  it("never drips into the reserve", () => {
     expect(dripRefusal({ ...ok, balance: BigInt(DRIP_RESERVE_MUSDC + DRIP_MUSDC) * M - 1n })).toBe("drip wallet is low");
   });
 });
