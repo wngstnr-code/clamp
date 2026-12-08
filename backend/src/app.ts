@@ -136,7 +136,15 @@ app.get("/health", async (c) => {
   if (!env.supabaseUrl || !env.supabaseServiceKey) return c.json({ ok: false, error: "not configured" }, 500);
   const store = Store.connect(env.supabaseUrl, env.supabaseServiceKey);
   const lastReport = await store.lastSuccess("report");
-  return c.json({ ok: true, lastReport, reporter: env.worker?.publicKey.toBase58() ?? null });
+  // Host only: the RPC URL may carry an API key.
+  const rpcHost = (() => {
+    try {
+      return new URL(env.rpcUrl).host;
+    } catch {
+      return null;
+    }
+  })();
+  return c.json({ ok: true, lastReport, reporter: env.worker?.publicKey.toBase58() ?? null, rpcHost });
 });
 
 /**
