@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Button } from "@/components/button";
 import { Icon, type IconName } from "@/components/icon";
 import { PriceMarkets } from "@/components/price-markets";
-import { hhmm } from "@/lib/index-data";
+import { hhmm, readForecastResults } from "@/lib/index-data";
 import { usd4 } from "@/lib/live-index";
 import { averageSoFar, micro, timeLeft } from "@/lib/market";
 import { readMarket } from "@/lib/market-data";
@@ -16,7 +16,7 @@ export const revalidate = 30;
 // series. Ladder and trade panel are client side (components/price-markets.tsx); until markets exist the page says so.
 export default async function PriceMarketsPage() {
   const now = Math.floor(Date.now() / 1000);
-  const market = await readMarket();
+  const [market, results] = await Promise.all([readMarket(), readForecastResults()]);
   const index = market?.indexes.get(CLASS_H100) ?? null;
   // The H100 daily series that is still running: the window today's markets follow.
   const series =
@@ -98,6 +98,40 @@ export default async function PriceMarketsPage() {
               See the index
             </Button>
           </div>
+        </section>
+        <section className="flex flex-col gap-5 rounded-[36px] bg-surface p-6 md:p-8">
+          <div className="flex flex-col gap-1.5">
+            <h3 className="text-lg font-extrabold">Forecast against result</h3>
+            <p className="text-[15px] leading-normal text-ink-2">
+              What the markets expected when trading closed, next to the average the Clamp program settled on-chain.
+            </p>
+          </div>
+          {results === null ? (
+            <p className="text-[15px] text-muted">Results cannot be read right now. Try again in a minute.</p>
+          ) : results.length === 0 ? (
+            <p className="text-[15px] text-muted">The first day shows here once its markets are resolved.</p>
+          ) : (
+            <table className="w-full text-left text-[15px]">
+              <thead className="text-sm text-ink-2">
+                <tr>
+                  <th className="pb-2 font-semibold">Day (UTC)</th>
+                  <th className="pb-2 font-semibold">Market expected</th>
+                  <th className="pb-2 font-semibold">Settled average</th>
+                  <th className="pb-2 text-right font-semibold">Off by</th>
+                </tr>
+              </thead>
+              <tbody className="font-mono">
+                {results.map((r) => (
+                  <tr key={r.date} className="border-t border-line">
+                    <td className="py-2.5">{r.date}</td>
+                    <td className="py-2.5">{usd4(r.expected / 1e6)}</td>
+                    <td className="py-2.5">{usd4(r.settled / 1e6)}</td>
+                    <td className="py-2.5 text-right">{((Math.abs(r.expected - r.settled) / r.settled) * 100).toFixed(2)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </section>
       </PriceMarkets>
     </>

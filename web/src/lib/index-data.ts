@@ -164,3 +164,24 @@ export async function countUpdates(classId: number, since: number): Promise<numb
     return null;
   }
 }
+
+/** One resolved ladder day (W9): the forecast the price markets implied at their close, and the settled average. Micro-USD. */
+export type ForecastResult = { date: string; expected: number; settled: number };
+
+/**
+ * Forecast against result per H100 day, newest first, from the worker's `ladder:forecast:<date>` log (written
+ * just before it resolves the day). The latest row of a day wins. Null when it cannot be read.
+ */
+export async function readForecastResults(limit = 7): Promise<ForecastResult[] | null> {
+  const rows = await supa<{ action: string; detail: string | null }[]>(
+    `crank_runs?select=action,detail&action=like.ladder:forecast:*&ok=is.true&order=id.desc&limit=${limit * 3}`,
+  );
+  if (!rows) return null;
+  const byDate = new Map<string, ForecastResult>();
+  for (const r of rows) {
+    const date = r.action.slice("ladder:forecast:".length);
+    const m = /^expected (\d+), settled (\d+)/.exec(r.detail ?? "");
+    if (m && !byDate.has(date)) byDate.set(date, { date, expected: Number(m[1]), settled: Number(m[2]) });
+  }
+  return [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit);
+}
