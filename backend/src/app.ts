@@ -139,15 +139,26 @@ app.get("/health", async (c) => {
   return c.json({ ok: true, lastReport, reporter: env.worker?.publicKey.toBase58() ?? null });
 });
 
-/** Traction on the price market ladder (W5), from chain data, team wallets excluded. Cached for 5 minutes. */
+/**
+ * Traction on the price market ladder (W5), from chain data, team wallets excluded. Cached for 5 minutes. When
+ * the RPC refuses (the public devnet RPC rate limits shared hosting IPs), the last good answer is served with
+ * `stale: true` and the time it was read, instead of an error; with nothing read yet the route answers 503.
+ */
 let statsCache: { at: number; stats: Stats } | null = null;
 app.get("/stats", cors({ origin: "*", allowMethods: ["GET"] }), async (c) => {
   if (!statsCache || Date.now() - statsCache.at > 300_000) {
-    const { markets, trades } = await ladderTrades(new Connection(loadEnv().rpcUrl, "confirmed"));
-    statsCache = { at: Date.now(), stats: summarize(trades, markets, teamWallets(process.env.TEAM_WALLETS), new Set(TEST_WALLETS)) };
+    try {
+      const { markets, trades } = await ladderTrades(new Connection(loadEnv().rpcUrl, "confirmed"));
+      statsCache = { at: Date.now(), stats: summarize(trades, markets, teamWallets(process.env.TEAM_WALLETS), new Set(TEST_WALLETS)) };
+    } catch (e) {
+      const reason = (e as Error).message.slice(0, 120);
+      if (!statsCache) return c.json({ error: `chain data cannot be read right now: ${reason}` }, 503);
+      c.header("Cache-Control", "public, max-age=30");
+      return c.json({ ...statsCache.stats, stale: true, staleReason: reason });
+    }
   }
   c.header("Cache-Control", "public, max-age=60");
-  return c.json(statsCache.stats);
+  return c.json({ ...statsCache.stats, stale: false });
 });
 
 app.post("/cron/tick", async (c) => {
