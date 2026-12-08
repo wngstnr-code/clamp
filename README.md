@@ -14,7 +14,7 @@ A public GPU rental price index on Solana, with Yes or No price markets on the p
 ![Supabase](https://img.shields.io/badge/data-Supabase-3ECF8E)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-**[Launch app](https://clampgpu.vercel.app)** | **[Price markets](https://clampgpu.vercel.app/markets)** | **[Live traction](https://clamp-backend.vercel.app/stats)** | **[Pitch video](https://youtu.be/Y5QJeGcI8tw)** | **[Demo video](https://youtu.be/PhKu4WqLRS8)** | **[Backend health](https://clamp-backend.vercel.app/health)** | **[Program on Explorer](https://explorer.solana.com/address/wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC?cluster=devnet)** | **[Docs](docs/product-spec.md)**
+**[Launch app](https://clampgpu.vercel.app)** | **[Price markets](https://clampgpu.vercel.app/markets)** | **[Live traction](https://clamp-backend.vercel.app/stats)** | **[Pitch video](https://youtu.be/Y5QJeGcI8tw)** | **[Technical video](https://youtu.be/xfcTEaabF3Q)** | **[Demo video](https://youtu.be/PhKu4WqLRS8)** | **[Backend health](https://clamp-backend.vercel.app/health)** | **[Program on Explorer](https://explorer.solana.com/address/wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC?cluster=devnet)** | **[Docs](docs/product-spec.md)**
 
 <img src="docs/assets/clamp-banner.png" alt="Ride the GPU price waves. Or lock them." width="100%">
 
@@ -88,11 +88,11 @@ Everything runs on **Solana devnet with test tokens**: tUSDC for the locks (fauc
 
 ## Proof, checkable on-chain
 
-| What | Number (8 December 2026) | Check it |
+| What | Number (9 December 2026, 00:40 WIB) | Check it |
 |---|---|---|
-| Clamp Index live | since 18 November, 3,790 on-chain updates from 3 reporters (quorum 2) | [Index page](https://clampgpu.vercel.app/prices), `pnpm --filter @clamp/backend verify <signature>` |
-| Series settled on-chain | 37, of which 16 H100 daily | [Proof pages](https://clampgpu.vercel.app/market) |
-| Price markets | a new ladder of 5 pm-AMM markets with each H100 daily series, seeded by the worker | [`/markets`](https://clampgpu.vercel.app/markets) |
+| Clamp Index live | since 18 November, 3,894 on-chain updates from 3 reporters (quorum 2) | [Index page](https://clampgpu.vercel.app/prices), `pnpm --filter @clamp/backend verify <signature>` |
+| Series settled on-chain | 39, of which 17 H100 daily | [Proof pages](https://clampgpu.vercel.app/market) |
+| Price markets | a new ladder of 5 pm-AMM markets with each H100 daily series, seeded by the worker; the first real day resolved at $2.6681 against a forecast of $2.6637 | [`/markets`](https://clampgpu.vercel.app/markets) |
 | Outside traders | counted live from chain data, team wallets left out | [`/stats`](https://clamp-backend.vercel.app/stats): `wallets`, `trades`, `volumeMusdc` |
 | Load test | 13 team test wallets trading at once: 12 of 13 buys and 12 of 13 sells passed, about 3 s each; the 2 refusals were the pm-AMM slippage guard | reported apart in `/stats` as `testWallets`, never counted as users |
 
@@ -315,17 +315,19 @@ Real devnet transactions.
 | Close a Bill Lock sized from the first real bill (M3) | [`2Am8e9KP…cJvw7`](https://explorer.solana.com/tx/2Am8e9KPrwoHNArD9Ap93v44LXbbypEsBTbr8s3D6okkEpW3LBk6ebYFP1eK2sdDzMyAvgSM51dkcJRL2Y3cJvw7?cluster=devnet) |
 | Price markets: the worker opens the H100 ladder market "avg above $2.64" for 8 December, seeded at 86.79% | [`3G5JAXRc…sPWMU`](https://explorer.solana.com/tx/3G5JAXRcWSi2DbVhcEotGp7WVxqntvhwq3Wac3Sq6kaHV7HBzfmLJv69wtrpeM5PYv3G9ns3mnoHmUF5e3XsPWMU?cluster=devnet) |
 | Price markets: buy 5 mUSDC of Yes on $2.64 from a browser wallet on the live site (team wallet) | [`2FJvBpRh…Wo2Ss`](https://explorer.solana.com/tx/2FJvBpRhjT4Jz7fVYzc5XaXgS7HpRwJ3xzMwGkvnRKA8u4xDzPzLtyRbZzdr8ahS8S2xiuAqe2Mr9DmdJsHWo2Ss?cluster=devnet) |
+| Price markets, first real H100 ladder (8 December): `resolve_market` on "avg above $2.66", Yes, settled average $2.6681 | [`5baJZkQb…s66em`](https://explorer.solana.com/tx/5baJZkQb41r2qnrgAZKi6eWqEwyirW4TxQKJ1WrUzjEPBWAYL442tYLAhJdqjPtWEtU8uPm8gmesHSbGAsts66em?cluster=devnet) |
+| Price markets, same market: a winner claims 10.47 mUSDC from `/positions` (team test wallet) | [`2zCjzXpx…CrWZ3`](https://explorer.solana.com/tx/2zCjzXpxFVwcJrCnMndL915dEj7swR7vUfkztLV7vAp2nAy65pxRzgYnpRBjdiLyUU4de3WN5RxUq8KJFAvCrWZ3?cluster=devnet) |
 | Price markets, 5 minute test market: `resolve_market` | [`27FMFoCD…zVE7k`](https://explorer.solana.com/tx/27FMFoCDGKjXAoNEkgdqVH6NkEMpeBu6Q8Hg8HUZCtNnfUiDzG5uS2YV8viovV2EtEbUkGapwd9LPCqbCi9zVE7k?cluster=devnet) |
 | Price markets, same test market: `claim_lp_residuals` reclaims the seed liquidity | [`41uwT1YH…ZULGR`](https://explorer.solana.com/tx/41uwT1YHRqeYTnZpkrFMm6cv76UJKK8emK3TyXaadz3x75wsPrbjTFXRMTpzduwGRif3jcoWaqU6toV2hySZULGR?cluster=devnet) |
 | Price markets, same test market: `claim_winnings` turns the winning side back into mUSDC | [`4Bapa7cy…FuhKp`](https://explorer.solana.com/tx/4Bapa7cyWxgx48ufh71158EyFkV7K9BqN8Ako2sVTxK1JqHkri52uWnf3xTigxcDu3kZr53rgT6BLeQbT88FuhKp?cluster=devnet) |
 
-The first real ladder resolves after the H100 daily series of 8 December settles (9 December 00:16 WIB, 17:16 UTC on the 8th); the worker logs every step in the `crank_runs` table.
+The first real ladder resolved when the H100 daily series of 8 December settled (9 December 00:16 WIB, 17:16 UTC on the 8th): settled average $2.6681, so $2.60 to $2.66 resolved Yes and $2.68 No. Just before the resolve the ladder's prices implied an average of $2.6637 (logged as `ladder:forecast:2026-12-08`). The worker logs every step in the `crank_runs` table.
 
 Check any index report against its raw provider files: `pnpm --filter @clamp/backend verify <signature>`.
 
 ## Try it
 
-Watch the [pitch video](https://youtu.be/Y5QJeGcI8tw) (2:46, with a live devnet demo of the price markets and Bill Lock) or the earlier [demo video](https://youtu.be/PhKu4WqLRS8) (1:37), then try it yourself:
+Watch the [pitch video](https://youtu.be/Y5QJeGcI8tw) (2:46, with a live devnet demo of the price markets and Bill Lock), the [technical video](https://youtu.be/xfcTEaabF3Q) (2:57, how it works, with the first ladder resolve) or the earlier [demo video](https://youtu.be/PhKu4WqLRS8) (1:37), then try it yourself:
 
 1. Open https://clampgpu.vercel.app and connect a Solana wallet set to **devnet** (Phantom: Settings, Developer Settings, Testnet Mode, Solana Devnet).
 2. **Faucet**: get devnet SOL from the Solana faucet, then claim 1,000 tUSDC.
