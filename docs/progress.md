@@ -296,6 +296,14 @@ Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it
 
 ## Session log
 
+### 2026-12-09 01:10 WIB, first ladder resolve and submission (Wangsit)
+
+- First real H100 ladder resolved at 00:16 WIB from the settled average $2.6681: $2.60 to $2.66 Yes, $2.68 No; the $2.64 resolve hit "Blockhash not found" and passed on the next tick. Forecast log (W9): $2.6637. The test wallet claimed 10.47 mUSDC from `/positions`. #10 closed.
+- Drip (#25) fixed and closed: reserve lowered to 300 mUSDC (the next ladder is paid by the liquidity the open one returns), CORS preflight answered, live drip tested.
+- Technical video (2:57, ElevenLabs voice, first resolve and web claim) uploaded: https://youtu.be/xfcTEaabF3Q. #12 and #20 closed.
+- Submitted to the main track and the pm-AMM bounty (#22 closed); description under the form's 5,000 character limit.
+- Open: #19 real users (judging runs to 15 December), #13 trustless resolver after the deadline.
+
 ### 2026-12-08 23:15 WIB, drip, health and AG's new issues (Wangsit)
 
 - Pitch video final and uploaded (unlisted): https://youtu.be/Y5QJeGcI8tw, AG on camera; linked in the README and `docs/submission-perps.md` (#21 closed). Technical video uses an ElevenLabs voice, final render after the first ladder resolve.
