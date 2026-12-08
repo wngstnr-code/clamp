@@ -290,6 +290,16 @@ Not a git repo yet. No remote yet. Decide in M0 when the repo becomes public (it
 
 ## Session log
 
+### 2026-12-08 23:15 WIB, drip, health and AG's new issues (Wangsit)
+
+- Pitch video final and uploaded (unlisted): https://youtu.be/Y5QJeGcI8tw, AG on camera; linked in the README and `docs/submission-perps.md` (#21 closed). Technical video uses an ElevenLabs voice, final render after the first ladder resolve.
+- W8 (#25), backend part: `POST /drip` sends 20 devnet mUSDC from the worker, once per wallet, 40 a day, never below one ladder of seed liquidity; the ladder step refills the drip reserve from the faucet at most once an hour. Live; the web button is AG's part.
+- W9 (#27): built by AG (worker log `ladder:forecast:<date>` and the web view); reviewed, tests pass, deployed before the 00:16 WIB resolve.
+- W10 (#28): `/health` `lastReport` now reads the latest `index_updates.ts` (it looked 2 hours old). Closed.
+- W11 (#29): Rust tests rerun at 20:01 WIB after freeing disk space, 111 passed, 1 ignored. A6 (#26): every Vercel web deploy is Ready, the failure is local only. Both closed.
+- Tests now: 111 Rust, 137 SDK, 70 backend (README updated).
+- Next: after 00:16 WIB check the ladder resolve and the forecast log, capture the claim for the technical video, render it, links, then submit (#22) before 04:00 WIB.
+
 ### 2026-12-08 20:00 WIB, videos and SDK test fix (Wangsit)
 
 - SDK test suite was broken: `test/pm-amm.test.ts` failed to load (`@pm-amm/sdk` is ESM and imports `BN` by name from the CommonJS `@anchor-lang/core`), so its tests never ran. Fix: `packages/sdk/vitest.config.mts` inlines `@pm-amm/sdk`. Now 137 SDK tests pass (12 files); backend 63 pass. Not committed yet.
