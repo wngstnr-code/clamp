@@ -213,6 +213,8 @@ flowchart LR
 
 Each H100 daily series also gets five Yes or No markets on the external pm-AMM program (a dynamic prediction market AMM): "Will the H100 average of this day end above $X?". Their prices turn into a forecast of the day's average, shown next to the live index. Rules in [product-spec.md section 16](docs/product-spec.md), code in [`packages/sdk/src/pm-amm.ts`](packages/sdk/src/pm-amm.ts) and [`backend/src/ladder.ts`](backend/src/ladder.ts).
 
+**Why daily markets first.** The users we interviewed want to lock a monthly or three month bill. Daily markets are the first step, not the end: they give the index a live forecast and a market every day while the history builds up. Weekly and longer ladders are on the roadmap. Today a renter can cover a month with a Bill Lock on a weekly series that auto-rolls, at each week's price, not one price for the month.
+
 ```mermaid
 sequenceDiagram
     participant K as Worker tick (every 15 min)
@@ -234,7 +236,7 @@ sequenceDiagram
 |---|---|
 | Strikes | Series center rounded to the cent, plus -2 to +2 steps of half a sigma. Sigma = 1.65% of the center: the RMS error of 15 settled H100 daily averages against their center. |
 | Seed price | `Phi((projected average - strike) / sigma_left)`, clamped to 1% to 99%, with `sigma_left` shrinking with the square root of the time left. |
-| Forecast | Yes prices give `P(avg > k)`. A running minimum keeps it falling in `k`; the differences are the bucket chances, and their midpoints give the expected average. |
+| Forecast | Yes prices give `P(avg > k)`. A running minimum keeps it falling in `k`; the differences are the bucket chances, and their midpoints give the expected average. The raw Yes prices can be out of order for a while (a higher strike showing a higher chance than a lower one) because each market is its own pool and thin markets are not yet arbitraged; the forecast uses the running minimum, so it never relies on that gap. |
 | Finding markets | No database: markets are read on-chain with a memcmp filter on the worker key as authority, and parsed from their name. |
 | Quotes | Buy through the pm-AMM SDK estimate; sell from the exact curve `y - x = L u`, both after the 2% fee. The app accepts 3% less than the estimate. |
 | Traction | `GET https://clamp-backend.vercel.app/stats`: trades, wallets, volume and fees on these markets, read from chain data, team wallets left out. |
@@ -367,6 +369,8 @@ The Dev3pack Global Hackathon kicked off on 27 November 2026 at 22:00 WIB and cl
 - **Devnet and test USDC only.** No real funds, no mainnet deploy.
 - **Our own reporters.** The three reporters are run by the team. Every report is checkable against public raw files, but mainnet needs outside reporters with a bond or proofs.
 - **Few outside users yet.** We interviewed 12 GPU renters and owners, but nobody outside the team has locked a real bill. Invitations to trade the price markets went out on 8 December; the live count of outside traders is at [`/stats`](https://clamp-backend.vercel.app/stats). The team's own test wallets are reported apart and never counted.
+- **Two GPU classes only.** The index covers the RTX 4090 and the H100 SXM. Most of the GPUs our interviewees rent (A100, L40S, RTX A6000, RTX 3090, RTX 4080) are not covered yet; 6 of the 12 rent at least one covered class. More classes are on the roadmap.
+- **Nosana prices its H100 lower.** Nosana's two H100 markets pay $1.02 and $1.36 per hour (a host reward rate, variant not named) against about $2.40 to $2.73 elsewhere. They count with a fixed weight of 1 in a weighted median, so they cannot drag the H100 index ([D-053](docs/decisions.md)); the landing page still shows their raw price.
 - **The RTX 4090 index moves little.** RunPod and Nosana post prices that change rarely, so several RTX 4090 series settled near the middle. The H100 class settles with a moving value.
 - **Your rate is not the index.** A lock follows the index, not your exact rate. The app shows how far your rate is from it.
 - **Front-running costs.** Someone who sees a provider price before the on-chain update can trade ahead of it. Bands are set wide to keep this small.
