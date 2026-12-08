@@ -73,7 +73,11 @@ export function LadderPositions({ onCount }: { onCount: (n: number) => void }) {
     refresh();
   }, [refresh]);
   // Claims count too: after the last claim the page must not swap to its empty state (that would drop the message).
-  useEffect(() => onCount((rows?.length ?? 0) + claims.length + (msg ? 1 : 0)), [rows, claims, msg, onCount]);
+  // Silent until the first read: the page mounts a second copy when it leaves its empty state, and a 0 from that
+  // copy while it loads would swap the page back to empty, in a loop (the page blinked between the two).
+  useEffect(() => {
+    if (rows !== null) onCount(rows.length + claims.length + (msg ? 1 : 0));
+  }, [rows, claims, msg, onCount]);
 
   // A claim burns the winning shares, so the claimed row drops out: keep the section while its message or past claims show.
   if (!rows?.length && !msg && claims.length === 0) return null;
