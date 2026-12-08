@@ -1,6 +1,6 @@
 "use client";
 
-import { LADDER_AUTHORITY, type LadderMarket, listLadderMarkets } from "@clamp/sdk";
+import { CLASS_H100, KIND_DAILY, LADDER_AUTHORITY, type LadderMarket, listLadderMarkets, listSeries } from "@clamp/sdk";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { useCallback, useEffect, useState } from "react";
@@ -9,9 +9,12 @@ import { claimLadder, plainTxError } from "@/lib/pm-amm";
 import { Button } from "./button";
 import { Icon, type IconName } from "./icon";
 
-type Row = { m: LadderMarket; side: "yes" | "no"; amount: bigint };
+/** The settled H100 daily series a resolved market was decided by: its proof page and average. */
+type Proof = { series: string; avg: bigint };
+type Row = { m: LadderMarket; side: "yes" | "no"; amount: bigint; proof?: Proof };
 
 const usd2 = (v: bigint) => `$${micro(v).toFixed(2)}`;
+const usd4 = (v: bigint) => `$${micro(v).toFixed(4)}`;
 const day = (date: string) =>
   date === new Date().toISOString().slice(0, 10) ? "today" : new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const hhmm = (ts: number) => new Date(ts * 1000).toISOString().slice(11, 16);
@@ -45,6 +48,13 @@ export function LadderPositions({ onCount }: { onCount: (n: number) => void }) {
           const amount = balance.get((side === "yes" ? m.yesMint : m.noMint).toBase58()) ?? 0n;
           if (amount > 0n) out.push({ m, side, amount });
         }
+      // A resolved market was decided by the settled H100 daily series of its day (the worker matches by expiry date).
+      if (out.some((r) => r.m.resolved)) {
+        const proofs = new Map<string, Proof>();
+        for (const s of await listSeries(connection, { classId: CLASS_H100, kind: KIND_DAILY }).catch(() => []))
+          if (s.settled) proofs.set(new Date(s.expiryTs * 1000).toISOString().slice(0, 10), { series: s.address.toBase58(), avg: s.avg });
+        for (const r of out) if (r.m.resolved) r.proof = proofs.get(r.m.date);
+      }
       // Open first, newest day first.
       out.sort((a, b) => Number(a.m.resolved) - Number(b.m.resolved) || b.m.date.localeCompare(a.m.date));
       setRows(out);
@@ -123,7 +133,10 @@ export function LadderPositions({ onCount }: { onCount: (n: number) => void }) {
                 ? now < r.m.endTs
                   ? `Worth ${amount2(micro(r.amount) * each)} mUSDC now, closes ${hhmm(r.m.endTs)} UTC`
                   : "Trading closed, resolves after the series settles"
-                : `Settled average ${r.m.winner === "yes" ? "above" : "not above"} ${strike}`;
+                : r.proof
+                  ? `Settled average ${usd4(r.proof.avg)}, ${r.m.winner === "yes" ? "above" : "not above"} ${strike}`
+                  : `Settled average ${r.m.winner === "yes" ? "above" : "not above"} ${strike}`;
+              const proofHref = r.proof ? `/proof/${r.proof.series}` : "/market?view=settled&class=2";
               return (
                 <tr key={key} className="border-b border-line last:border-0">
                   <td className="px-1 py-[18px]">
@@ -144,7 +157,12 @@ export function LadderPositions({ onCount }: { onCount: (n: number) => void }) {
                     </span>
                   </td>
                   <td className="px-1 py-[18px]">
-                    <div className="flex justify-end">
+                    <div className="flex items-center justify-end gap-4">
+                      {won && (
+                        <a href={proofHref} className="text-sm font-semibold text-ink-2 underline-offset-4 hover:text-brand hover:underline">
+                          Proof
+                        </a>
+                      )}
                       {won ? (
                         <button
                           onClick={() => claim(r)}
@@ -157,7 +175,7 @@ export function LadderPositions({ onCount }: { onCount: (n: number) => void }) {
                           </span>
                         </button>
                       ) : r.m.resolved ? (
-                        <Button href="/market?view=settled&class=2" variant="secondary">
+                        <Button href={proofHref} variant="secondary">
                           Check the proof
                         </Button>
                       ) : (
