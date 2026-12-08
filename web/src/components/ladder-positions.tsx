@@ -68,7 +68,8 @@ export function LadderPositions({ onCount }: { onCount: (n: number) => void }) {
   }, [refresh]);
   useEffect(() => onCount(rows?.length ?? 0), [rows, onCount]);
 
-  if (!rows?.length) return null;
+  // A claim burns the winning shares, so the claimed row drops out: keep the section while its message shows.
+  if (!rows?.length && !msg) return null;
   const now = Date.now() / 1000;
 
   const claim = async (r: Row) => {
@@ -105,6 +106,7 @@ export function LadderPositions({ onCount }: { onCount: (n: number) => void }) {
             Winnings claimed. See the transaction
           </a>
         ))}
+      {!!rows?.length && (
       <div className="overflow-x-auto rounded-[36px] bg-surface px-6 py-3 md:px-8">
         <table className="w-full min-w-[860px] text-left">
           <thead>
@@ -191,6 +193,7 @@ export function LadderPositions({ onCount }: { onCount: (n: number) => void }) {
           </tbody>
         </table>
       </div>
+      )}
     </section>
   );
 }
