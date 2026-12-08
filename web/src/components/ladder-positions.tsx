@@ -3,7 +3,7 @@
 import { CLASS_H100, KIND_DAILY, LADDER_AUTHORITY, type LadderMarket, listLadderMarkets, listSeries } from "@clamp/sdk";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { amount2, micro } from "@/lib/market";
 import { claimLadder, type LadderClaim, ladderClaims, plainTxError } from "@/lib/pm-amm";
 import { Button } from "./button";
@@ -30,6 +30,7 @@ export function LadderPositions({ onCount }: { onCount: (n: number) => void }) {
   const [claims, setClaims] = useState<LadderClaim[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ sig?: string; error?: string } | null>(null);
+  const failures = useRef(0);
 
   const refresh = useCallback(async () => {
     if (!wallet) {
@@ -63,9 +64,14 @@ export function LadderPositions({ onCount }: { onCount: (n: number) => void }) {
       }
       // Open first, newest day first.
       out.sort((a, b) => Number(a.m.resolved) - Number(b.m.resolved) || b.m.date.localeCompare(a.m.date));
+      failures.current = 0;
       setRows(out);
     } catch {
-      setRows((r) => r ?? []);
+      // A failed read is "not known yet", not "no shares": devnet RPC often refuses the market scan on a busy
+      // page load, and reporting 0 then flashed the empty page. Retry a few times before giving up.
+      // ponytail: fixed 3 tries 1.5 s apart, back off if the RPC needs longer.
+      if (failures.current++ < 3) setTimeout(refresh, 1500);
+      else setRows((r) => r ?? []);
     }
   }, [connection, wallet]);
 
