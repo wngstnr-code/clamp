@@ -177,7 +177,7 @@ Full details go in `docs/build-and-deploy.md`. Add each command to this table wh
 | Series on devnet: show, create, mint, merge, buy, sell, redeem | `pnpm --filter @clamp/backend series show 1 1 0` (see `backend/src/series-cli.ts`) |
 | Locks on devnet: open, close, list a wallet's locks | `pnpm --filter @clamp/backend series locks` (see `backend/src/series-cli.ts`) |
 | Vault on devnet: NAV, idle, share price, active series | `pnpm --filter @clamp/backend series vault` |
-| Prune raw files older than 20 days now (the tick does it daily) | `pnpm --filter @clamp/backend run prune` |
+| Prune raw files older than 12 days now (the tick does it daily) | `pnpm --filter @clamp/backend run prune` |
 | Read-only SQL on the project | `pnpm exec supabase db query --remote --read-only "<sql>"` |
 
 ## 12. Definition of done (for any task)
