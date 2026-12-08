@@ -1,6 +1,7 @@
 "use client";
 
-import { impliedForecast, LADDER_AUTHORITY, type LadderMarket, listLadderMarkets, quoteLadderBuy, quoteLadderSell } from "@clamp/sdk";
+import { impliedForecast, LADDER_AUTHORITY, type LadderMarket, listLadderMarkets, MUSDC_MINT, quoteLadderBuy, quoteLadderSell } from "@clamp/sdk";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { useCallback, useEffect, useState } from "react";
@@ -188,7 +189,11 @@ function LadderPanel({ m, side, onSide, onDone }: { m: LadderMarket; side: Side;
   }, [connection, m, wallet]);
   useEffect(() => {
     readBal();
-  }, [readBal]);
+    if (!wallet) return;
+    // Re-read when mUSDC arrives, for example from the faucet card next to this panel.
+    const sub = connection.onAccountChange(getAssociatedTokenAddressSync(MUSDC_MINT, wallet.publicKey), () => void readBal(), { commitment: "confirmed" });
+    return () => void connection.removeAccountChangeListener(sub);
+  }, [connection, readBal, wallet]);
 
   const run = async (fn: () => Promise<string>) => {
     setBusy(true);
