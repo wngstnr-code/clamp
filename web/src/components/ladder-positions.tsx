@@ -5,7 +5,7 @@ import { useAnchorWallet, useConnection } from "@solana/wallet-adapter-react";
 import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { useCallback, useEffect, useState } from "react";
 import { amount2, micro } from "@/lib/market";
-import { claimLadder, plainTxError } from "@/lib/pm-amm";
+import { claimLadder, type LadderClaim, ladderClaims, plainTxError } from "@/lib/pm-amm";
 import { Button } from "./button";
 import { Icon, type IconName } from "./icon";
 
@@ -27,16 +27,22 @@ export function LadderPositions({ onCount }: { onCount: (n: number) => void }) {
   const { connection } = useConnection();
   const wallet = useAnchorWallet();
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [claims, setClaims] = useState<LadderClaim[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ sig?: string; error?: string } | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!wallet) return setRows([]);
+    if (!wallet) {
+      setClaims([]);
+      return setRows([]);
+    }
     try {
       const [markets, accounts] = await Promise.all([
         listLadderMarkets(connection, LADDER_AUTHORITY),
         connection.getParsedTokenAccountsByOwner(wallet.publicKey, { programId: TOKEN_PROGRAM_ID }),
       ]);
+      // Past claims are extra: a failed read leaves the list as it was and never hides the shares.
+      ladderClaims(connection, wallet.publicKey, markets).then(setClaims, () => {});
       const balance = new Map<string, bigint>();
       for (const a of accounts.value) {
         const info = a.account.data.parsed.info as { mint: string; tokenAmount: { amount: string } };
@@ -66,10 +72,11 @@ export function LadderPositions({ onCount }: { onCount: (n: number) => void }) {
   useEffect(() => {
     refresh();
   }, [refresh]);
-  useEffect(() => onCount(rows?.length ?? 0), [rows, onCount]);
+  // Claims count too: after the last claim the page must not swap to its empty state (that would drop the message).
+  useEffect(() => onCount((rows?.length ?? 0) + claims.length + (msg ? 1 : 0)), [rows, claims, msg, onCount]);
 
-  // A claim burns the winning shares, so the claimed row drops out: keep the section while its message shows.
-  if (!rows?.length && !msg) return null;
+  // A claim burns the winning shares, so the claimed row drops out: keep the section while its message or past claims show.
+  if (!rows?.length && !msg && claims.length === 0) return null;
   const now = Date.now() / 1000;
 
   const claim = async (r: Row) => {
@@ -193,6 +200,48 @@ export function LadderPositions({ onCount }: { onCount: (n: number) => void }) {
           </tbody>
         </table>
       </div>
+      )}
+      {claims.length > 0 && (
+        <div className="overflow-x-auto rounded-[36px] bg-surface px-6 py-3 md:px-8">
+          <table className="w-full min-w-[860px] text-left">
+            <thead>
+              <tr className="border-b border-line text-[13px] text-muted">
+                <th className="px-1 py-[18px] font-normal">Claimed</th>
+                <th className="px-1 py-[18px] font-normal">Paid</th>
+                <th className="px-1 py-[18px] font-normal">When</th>
+                <th className="w-[230px] px-1 py-[18px]" />
+              </tr>
+            </thead>
+            <tbody>
+              {claims.map((c) => (
+                <tr key={c.sig} className="border-b border-line last:border-0">
+                  <td className="px-1 py-[18px]">
+                    <span className="flex flex-col gap-1">
+                      <span className="text-base font-bold">Average ends above {usd2(c.m.strike)}?</span>
+                      <span className="text-[13px] text-muted">
+                        H100, {day(c.m.date)}, {c.m.winner === "yes" ? "Yes" : "No"} won
+                      </span>
+                    </span>
+                  </td>
+                  <td className="px-1 py-[18px] font-mono text-[15px] text-up">+{amount2(micro(c.musdc))} mUSDC</td>
+                  <td className="px-1 py-[18px] text-[15px] text-ink-2">{c.ts ? `${new Date(c.ts * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC` : ""}</td>
+                  <td className="px-1 py-[18px]">
+                    <div className="flex justify-end">
+                      <a
+                        href={`https://explorer.solana.com/tx/${c.sig}?cluster=devnet`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sm font-semibold text-ink-2 underline-offset-4 hover:text-brand hover:underline"
+                      >
+                        Transaction
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

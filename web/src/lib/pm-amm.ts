@@ -69,6 +69,34 @@ export async function claimLadder(connection: Connection, wallet: AnchorWallet, 
   return send(connection, wallet, [ataIx(wallet.publicKey, MUSDC_MINT, wallet.publicKey), ix]);
 }
 
+export type LadderClaim = { m: LadderMarket; musdc: bigint; sig: string; ts: number };
+
+/**
+ * The wallet's past `claim_winnings` on the ladder markets, newest first, read from its recent transactions:
+ * the claim burns the shares, so balances no longer show it. mUSDC paid is the wallet's mUSDC change in that transaction.
+ * ponytail: only the last `limit` transactions of the wallet; page with `before` if older claims must show.
+ */
+export async function ladderClaims(connection: Connection, owner: PublicKey, markets: LadderMarket[], limit = 20): Promise<LadderClaim[]> {
+  const byAddress = new Map(markets.map((m) => [m.address.toBase58(), m]));
+  const sigs = (await connection.getSignaturesForAddress(owner, { limit }, "confirmed")).filter((s) => !s.err);
+  // One request at a time: the public devnet RPC answers 429 to batch requests, even of 5 (2026-12-09).
+  const txs: Awaited<ReturnType<Connection["getParsedTransaction"]>>[] = [];
+  for (const s of sigs)
+    txs.push(await connection.getParsedTransaction(s.signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }));
+  const me = owner.toBase58();
+  const mint = MUSDC_MINT.toBase58();
+  const musdcOf = (bs: { owner?: string; mint: string; uiTokenAmount: { amount: string } }[] | null | undefined) =>
+    (bs ?? []).filter((b) => b.owner === me && b.mint === mint).reduce((t, b) => t + BigInt(b.uiTokenAmount.amount), 0n);
+  const out: LadderClaim[] = [];
+  txs.forEach((tx, i) => {
+    if (!tx?.meta?.logMessages?.some((l) => l.endsWith("Instruction: ClaimWinnings"))) return;
+    const m = tx.transaction.message.accountKeys.map((k) => byAddress.get(k.pubkey.toBase58())).find(Boolean);
+    if (!m) return;
+    out.push({ m, musdc: musdcOf(tx.meta.postTokenBalances) - musdcOf(tx.meta.preTokenBalances), sig: sigs[i]!.signature, ts: tx.blockTime ?? 0 });
+  });
+  return out;
+}
+
 /** Turns a wallet or program error into one plain sentence. */
 export function plainTxError(e: unknown) {
   const msg = plainError(e instanceof Error ? e.message : String(e));
