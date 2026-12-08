@@ -96,7 +96,10 @@ export async function ladderTrades(connection: Connection): Promise<{ markets: {
   return { markets: { total: markets.length, resolved: markets.filter((m) => m.resolved).length }, trades };
 }
 
-/** Team wallets from `TEAM_WALLETS` (comma separated public keys), plus the worker. */
+/**
+ * Team wallets from `TEAM_WALLETS` (comma separated public keys), plus the worker. The list must hold every
+ * wallet the team trades or tests with: deployer, reporters 2 and 3, the test users and the team's browser wallets.
+ */
 export function teamWallets(env: string | undefined): Set<string> {
   return new Set([LADDER_AUTHORITY.toBase58(), ...(env ?? "").split(",").map((s) => s.trim()).filter(Boolean)]);
 }
