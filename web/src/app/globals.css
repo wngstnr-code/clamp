@@ -52,6 +52,75 @@ body {
   }
 }
 
+/*
+ * Landing motion (components/landing/motion.tsx). Hidden starts only apply with `motion-on` on <html>, set by a
+ * script before paint and only when the visitor allows motion, so the page never hides content without it.
+ * `--i` is an element's place in a stagger (0 to 5), `--step` the gap between places, `--w` a word's index.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .motion-on [data-motion="up"] {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  .motion-on [data-motion="up"].is-in {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 500ms var(--ease-out-soft),
+      transform 500ms var(--ease-out-soft);
+    transition-delay: calc(var(--i, 0) * var(--step, 60ms));
+  }
+  .motion-on [data-motion="words"] .motion-word {
+    transform: translateY(105%);
+  }
+  .motion-on [data-motion="words"].is-in .motion-word {
+    transform: none;
+    transition: transform 700ms var(--ease-out-soft);
+    transition-delay: calc(var(--w, 0) * 40ms);
+  }
+  .motion-on [data-motion="bars"] [data-bar] {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .motion-on [data-motion="bars"].is-in [data-bar] {
+    transform: none;
+    transition: transform 600ms var(--ease-out-soft);
+    transition-delay: calc(var(--i, 0) * 50ms + 150ms);
+  }
+
+  /* Hero: the sea photo swells slowly, like the tide in the headline. */
+  .motion-swell {
+    animation: swell 14s ease-in-out infinite alternate;
+  }
+  @keyframes swell {
+    from {
+      transform: scale(1.02);
+    }
+    to {
+      transform: scale(1.05) translate3d(-0.8%, -0.6%, 0);
+    }
+  }
+
+  /* Demo: the sunset photo moves a little slower than the page. Browsers without scroll timelines keep it still. */
+  @supports (animation-timeline: view()) {
+    .motion-parallax {
+      animation: parallax linear both;
+      animation-timeline: view();
+    }
+    @keyframes parallax {
+      from {
+        transform: translateY(-4%) scale(1.08);
+      }
+      to {
+        transform: translateY(4%) scale(1.08);
+      }
+    }
+  }
+}
+
 /* The wallet adapter button, restyled as a pill that matches the app nav. */
 .app-nav .wallet-adapter-button {
   height: 40px;

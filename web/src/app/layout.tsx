@@ -14,7 +14,8 @@ export const metadata: Metadata = {
 // Each page brings its own navigation: the landing page has the marketing nav, app pages the app nav.
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${manrope.variable} ${geistMono.variable}`}>
+    // The landing motion script adds a class to <html> before hydration.
+    <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${geistMono.variable}`}>
       <body className="min-h-screen antialiased">
         <Providers>{children}</Providers>
       </body>

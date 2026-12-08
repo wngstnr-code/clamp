@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { type LiveIndex, usd4 } from "@/lib/live-index";
+import { Words } from "./motion";
 import { ago, type LatestUpdate } from "@/lib/live-sources";
 
 function Price({ value }: { value: LiveIndex }) {
@@ -37,16 +38,16 @@ export function FourProviders({ rtx, h100, update }: { rtx: LiveIndex; h100: Liv
 
         <div className="relative flex flex-col gap-6 p-5 lg:absolute lg:top-[5em] lg:left-[41.25em] lg:w-[38.75em] lg:gap-0 lg:p-0">
           <div className="flex flex-col gap-3.5 text-white lg:gap-[0.875em]">
-            <h2 className="text-[36px] leading-[1.02] font-extrabold tracking-[-1.5px] lg:text-[3.375em] lg:tracking-[-0.03em]">
-              Four providers. One number you can check.
+            <h2 data-motion="words" className="text-[36px] leading-[1.02] font-extrabold tracking-[-1.5px] lg:text-[3.375em] lg:tracking-[-0.03em]">
+              <Words text="Four providers. One number you can check." />
             </h2>
-            <p className="text-lg leading-normal text-white/90 lg:text-[1.125em]">
+            <p data-motion="up" style={{ "--i": 1 } as React.CSSProperties} className="text-lg leading-normal text-white/90 lg:text-[1.125em]">
               Three reporters read real rental prices many times a day and write the median on Solana. Every update
               links to its raw file.
             </p>
           </div>
 
-          <div className="flex flex-col gap-3 rounded-[26px] bg-white/18 p-5 ring-1 ring-white/30 backdrop-blur-xl lg:mt-[4.5em] lg:gap-[0.75em] lg:rounded-[1.625em] lg:p-[1.25em]">
+          <div data-motion="up" style={{ "--i": 2 } as React.CSSProperties} className="flex flex-col gap-3 rounded-[26px] bg-white/18 p-5 ring-1 ring-white/30 backdrop-blur-xl lg:mt-[4.5em] lg:gap-[0.75em] lg:rounded-[1.625em] lg:p-[1.25em]">
             <div className="grid grid-cols-2 gap-3 lg:gap-[0.75em]">
               {(
                 [

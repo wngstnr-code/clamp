@@ -4,6 +4,7 @@ import { FourProviders } from "@/components/landing/four-providers";
 import { Hero } from "@/components/landing/hero";
 import { LandingPriceMarkets, readLadderSummary } from "@/components/landing/price-markets";
 import { PickYourSide } from "@/components/landing/pick-your-side";
+import { MotionObserver, MotionScript } from "@/components/landing/motion";
 import { SmoothScroll } from "@/components/landing/smooth-scroll";
 import { Story } from "@/components/landing/story";
 import { readTraction, Traction } from "@/components/landing/traction";
@@ -23,6 +24,8 @@ export default async function Landing() {
   ]);
   return (
     <main>
+      <MotionScript />
+      <MotionObserver />
       <SmoothScroll />
       <Hero rtx={rtx} h100={h100} />
       <LandingPriceMarkets ladder={ladder} />

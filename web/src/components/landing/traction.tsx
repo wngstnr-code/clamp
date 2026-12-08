@@ -1,4 +1,5 @@
 import { Button } from "../button";
+import { Count, Words } from "./motion";
 
 /** Answer of the backend `GET /stats` (architecture section 5, W5). */
 export type TractionStats = {
@@ -33,20 +34,20 @@ const int = (n: number) => Math.round(n).toLocaleString("en-US");
  */
 export function Traction({ stats }: { stats: TractionStats | null }) {
   const testing = stats !== null && stats.wallets === 0 && (stats.testTrades ?? 0) > 0;
-  const numbers: [string, string, string][] = stats
+  const numbers: [number, string, string][] = stats
     ? [
         ...(testing
           ? ([
-              [int(stats.testWallets ?? 0), "Test wallets", "run by the Clamp team"],
-              [int(stats.testTrades ?? 0), "Test trades", "on the price markets"],
-              [int(stats.testVolumeMusdc ?? 0), "mUSDC volume", "test tokens, devnet"],
-            ] as [string, string, string][])
+              [stats.testWallets ?? 0, "Test wallets", "run by the Clamp team"],
+              [stats.testTrades ?? 0, "Test trades", "on the price markets"],
+              [stats.testVolumeMusdc ?? 0, "mUSDC volume", "test tokens, devnet"],
+            ] as [number, string, string][])
           : ([
-              [int(stats.wallets), "Wallets", "traded at least once"],
-              [int(stats.trades), "Trades", "on the price markets"],
-              [int(stats.volumeMusdc), "mUSDC volume", "test tokens, devnet"],
-            ] as [string, string, string][])),
-        ...(stats.marketsResolved === undefined ? [] : [[int(stats.marketsResolved), "Markets settled", "by the Clamp Index"] as [string, string, string]]),
+              [stats.wallets, "Wallets", "traded at least once"],
+              [stats.trades, "Trades", "on the price markets"],
+              [stats.volumeMusdc, "mUSDC volume", "test tokens, devnet"],
+            ] as [number, string, string][])),
+        ...(stats.marketsResolved === undefined ? [] : [[stats.marketsResolved, "Markets settled", "by the Clamp Index"] as [number, string, string]]),
       ]
     : [];
   return (
@@ -54,14 +55,16 @@ export function Traction({ stats }: { stats: TractionStats | null }) {
       <div className="mx-auto flex max-w-[1248px] flex-col gap-14">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div className="flex flex-col gap-4">
-            <h2 className="text-[40px] leading-none font-extrabold tracking-[-1.5px] lg:text-[60px] lg:whitespace-nowrap">Real trades, counted on-chain</h2>
-            <p className="max-w-[680px] text-[19px] leading-normal md:text-[22px] text-ink-2">
+            <h2 className="text-[40px] leading-none font-extrabold tracking-[-1.5px] lg:text-[60px] lg:whitespace-nowrap" data-motion="words">
+              <Words text="Real trades, counted on-chain" />
+            </h2>
+            <p data-motion="up" style={{ "--i": 1 } as React.CSSProperties} className="max-w-[680px] text-[19px] leading-normal md:text-[22px] text-ink-2">
               {testing
                 ? "Every number here is read from Solana devnet, live. No outside wallet has traded yet, so these are the team's own test trades."
                 : "Every number here is read from Solana devnet, live. Our own wallets are left out."}
             </p>
           </div>
-          <div className="shrink-0">
+          <div data-motion="up" style={{ "--i": 2 } as React.CSSProperties} className="shrink-0">
             <Button href="/markets" variant="secondary">
               See every trade
             </Button>
@@ -69,12 +72,16 @@ export function Traction({ stats }: { stats: TractionStats | null }) {
         </div>
         {stats ? (
           <div className="grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-4">
-            {numbers.map(([n, label, sub]) => (
+            {numbers.map(([n, label, sub], i) => (
               <div
                 key={label}
+                data-motion="up"
+                style={{ "--i": i } as React.CSSProperties}
                 className="flex flex-col gap-2 rounded-3xl border border-white/80 bg-brand-soft/60 bg-[linear-gradient(160deg,rgba(255,255,255,0.75),rgba(255,255,255,0)_55%)] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_16px_40px_-20px_rgba(67,97,255,0.45)] ring-1 ring-brand/15 backdrop-blur-xl md:p-7"
               >
-                <span className="font-mono text-[44px] leading-tight md:text-[80px]">{n}</span>
+                <span className="font-mono text-[44px] leading-tight md:text-[80px]">
+                  <Count value={n} />
+                </span>
                 <span className="text-xl font-bold md:text-2xl">{label}</span>
                 <span className="text-base text-muted md:text-lg">{sub}</span>
               </div>

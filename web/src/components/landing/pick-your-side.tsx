@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
+import { Words } from "./motion";
 
 const SIDES = [
   {
@@ -30,10 +31,10 @@ export function PickYourSide() {
   return (
     <section id="how-it-works" className="bg-[#fcfcfc] px-4 py-20 md:px-24 md:pt-24 md:pb-28">
       <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-        <h2 className="max-w-[620px] text-[40px] leading-none font-extrabold tracking-[-2px] md:text-6xl">
-          Pick your side of the price.
+        <h2 data-motion="words" className="max-w-[620px] text-[40px] leading-none font-extrabold tracking-[-2px] md:text-6xl">
+          <Words text="Pick your side of the price." />
         </h2>
-        <p className="max-w-[420px] text-lg leading-normal text-ink-2">
+        <p data-motion="up" style={{ "--i": 1 } as React.CSSProperties} className="max-w-[420px] text-lg leading-normal text-ink-2">
           GPU rental prices move like the tide. Renters fear the rise, owners fear the fall. Clamp lets each side
           lock the part that hurts.
         </p>
@@ -41,7 +42,7 @@ export function PickYourSide() {
 
       <div className="mt-14 grid gap-12 md:grid-cols-2 md:gap-0">
         {SIDES.map((s, i) => (
-          <div key={s.title} className={`flex flex-col gap-6 ${i === 0 ? "md:border-r md:border-line md:pr-12" : "md:pl-12"}`}>
+          <div key={s.title} data-motion="up" style={{ "--i": i, "--step": "100ms" } as React.CSSProperties} className={`flex flex-col gap-6 ${i === 0 ? "md:border-r md:border-line md:pr-12" : "md:pl-12"}`}>
             <div className="flex items-center gap-6">
               <Image
                 src={s.image}
@@ -63,7 +64,7 @@ export function PickYourSide() {
         ))}
       </div>
 
-      <div className="mt-14 flex flex-col gap-6 rounded-3xl bg-brand-soft p-5 md:flex-row md:items-center">
+      <div data-motion="up" className="mt-14 flex flex-col gap-6 rounded-3xl bg-brand-soft p-5 md:flex-row md:items-center">
         <Image
           src="/landing/clam-vault.jpg"
           alt="The clam hugging a stack of coins inside a small safe"
