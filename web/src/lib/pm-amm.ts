@@ -26,7 +26,7 @@ async function send(connection: Connection, wallet: AnchorWallet, ixs: Transacti
   );
   const sig = await connection.sendRawTransaction((await wallet.signTransaction(tx)).serialize());
   const res = await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
-  if (res.value.err) throw new Error(`transaction ${sig} failed on-chain`);
+  if (res.value.err) throw new Error(`transaction ${sig} failed on-chain: ${JSON.stringify(res.value.err)}`);
   return sig;
 }
 
@@ -73,7 +73,9 @@ export async function claimLadder(connection: Connection, wallet: AnchorWallet, 
 export function plainTxError(e: unknown) {
   const msg = plainError(e instanceof Error ? e.message : String(e));
   if (/reject|denied|cancel/i.test(msg)) return "You cancelled the transaction in your wallet.";
-  if (/slippage|min.?out/i.test(msg)) return "The price moved before your trade landed. Nothing was spent. Try again.";
+  // pm-AMM 6005 InsufficientOutput (0x1775) and 6007 SlippageExceeded (0x1777): the price moved past the
+  // accepted 3%, the program refused the swap, so nothing was spent.
+  if (/slippage|min.?out|"Custom":600[57]\b|0x177[57]\b/i.test(msg)) return "The price moved before your trade landed. Nothing was spent. Try again.";
   if (/insufficient/i.test(msg)) return "Not enough balance for this, including the network fee in SOL.";
   return `The transaction failed: ${msg.slice(0, 160)}`;
 }
