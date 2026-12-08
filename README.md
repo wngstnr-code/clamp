@@ -4,9 +4,9 @@
 
 # Clamp
 
-### Lock your GPU rental bill, like a fixed price contract, on Solana.
+### Know what your GPU hours will cost. Trade where the price is heading. On Solana.
 
-A two-way price lock for GPU rental. Renters lock their bill, GPU owners lock their revenue, and every payout is computed on-chain from a public GPU rental price index.
+A public GPU rental price index on Solana, with Yes or No price markets on the pm-AMM that forecast it, and a two-way price lock for GPU renters and owners. Every payout is computed on-chain from the index.
 
 ![Solana devnet](https://img.shields.io/badge/Solana-devnet-9945FF)
 ![Anchor](https://img.shields.io/badge/Anchor-1.2.2-4361ff)
@@ -14,7 +14,7 @@ A two-way price lock for GPU rental. Renters lock their bill, GPU owners lock th
 ![Supabase](https://img.shields.io/badge/data-Supabase-3ECF8E)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-**[Launch app](https://clampgpu.vercel.app)** | **[Demo video](https://youtu.be/PhKu4WqLRS8)** | **[Backend health](https://clamp-backend.vercel.app/health)** | **[Program on Explorer](https://explorer.solana.com/address/wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC?cluster=devnet)** | **[Docs](docs/product-spec.md)**
+**[Launch app](https://clampgpu.vercel.app)** | **[Price markets](https://clampgpu.vercel.app/markets)** | **[Live traction](https://clamp-backend.vercel.app/stats)** | **[Demo video](https://youtu.be/PhKu4WqLRS8)** | **[Backend health](https://clamp-backend.vercel.app/health)** | **[Program on Explorer](https://explorer.solana.com/address/wXKbfiz8yqTgGksXC5ZpN77CzXgW77ttcqHxnpqMrhC?cluster=devnet)** | **[Docs](docs/product-spec.md)**
 
 <img src="docs/assets/clamp-banner.png" alt="Ride the GPU price waves. Or lock them." width="100%">
 
@@ -22,24 +22,43 @@ A two-way price lock for GPU rental. Renters lock their bill, GPU owners lock th
 
 ---
 
-## Overview
+## Who it is for
 
-Clamp turns the hourly GPU rental price into something you can lock. With one wallet you can:
+AI teams, researchers and students rent GPUs by the hour on marketplaces like Vast.ai, RunPod, Akash and Nosana. The price of the same card moves with demand: in our own index the H100 hourly price swung by about 15% between 18 and 29 November 2026. A small team on a fixed monthly budget cannot plan a month of compute, and a GPU owner cannot plan next month's income. Regulated futures markets solve this for energy and freight, but nothing exists for GPU hours that a small team can use with a wallet.
 
+## What you can do today
+
+- **Trade the day's H100 price** (`/markets`): five Yes or No markets per day on the pm-AMM, "will today's H100 average end above $2.64?". Their prices become a live forecast of the day's average, shown next to the index.
 - **Lock your bill** (renters): show Clamp your Vast.ai or RunPod bill, it sizes a lock from your GPU hours, and you buy UP claims. If the average price rises, the claims pay back the extra rent.
-- **Lock your revenue** (GPU owners): show your hours and earnings (Nosana job history, or typed in), and you buy DOWN claims. If the average price falls, the claims make up the lost income.
-- **Fund the vault**: deposit test USDC, the vault keeps both sides of the pools liquid and earns the trade fees.
+- **Lock your revenue** (GPU owners): show your hours and earnings, and you buy DOWN claims. If the average price falls, the claims make up the lost income.
+- **Fund the vault**: deposit test USDC; the vault keeps both sides of the claim pools liquid and earns the trade fees.
 - **Check every payout**: your browser recomputes any settlement from the index history on Solana and compares it with the chain.
 
-Everything runs on **Solana devnet with test USDC**. The live app has a faucet: 1,000 tUSDC per wallet every 24 hours.
+Everything runs on **Solana devnet with test tokens**: tUSDC for the locks (faucet in the app) and mUSDC for the price markets (pm-AMM faucet in the app).
 
-## The problem
+## Proof, checkable on-chain
 
-**GPU rent moves every hour. A budget does not.**
+| What | Number (8 December 2026) | Check it |
+|---|---|---|
+| Clamp Index live | since 18 November, 3,790 on-chain updates from 3 reporters (quorum 2) | [Index page](https://clampgpu.vercel.app/prices), `pnpm --filter @clamp/backend verify <signature>` |
+| Series settled on-chain | 37, of which 16 H100 daily | [Proof pages](https://clampgpu.vercel.app/market) |
+| Price markets | a new ladder of 5 pm-AMM markets with each H100 daily series, seeded by the worker | [`/markets`](https://clampgpu.vercel.app/markets) |
+| Outside traders | counted live from chain data, team wallets left out | [`/stats`](https://clamp-backend.vercel.app/stats): `wallets`, `trades`, `volumeMusdc` |
+| Load test | 13 team test wallets trading at once: 12 of 13 buys and 12 of 13 sells passed, about 3 s each; the 2 refusals were the pm-AMM slippage guard | reported apart in `/stats` as `testWallets`, never counted as users |
 
-AI teams, researchers and students rent GPUs by the hour on marketplaces like Vast.ai, RunPod, Akash and Nosana. The price for the same card moves with demand: in our own index, the H100 hourly price swung by about 15% between 18 and 29 November 2026. A small team on a fixed monthly budget cannot plan a month of compute, and a GPU owner cannot plan next month's income. Regulated futures markets solve this for energy and freight, but nothing exists for GPU hours that a small team can use with a wallet.
+## Why Solana
 
-## Our solution
+- **An index that updates every 15 minutes** costs a fraction of a cent per report, so three reporters can each post four provider prices around the clock.
+- **Settlement from on-chain running sums**: the program keeps time-weighted sums of the index, so the period average is computed on-chain in one instruction that anyone can call.
+- **One wallet, one stack**: the lock, the claim pools, the vault and the pm-AMM markets are all SPL token flows a user signs from the same wallet.
+
+## Why the pm-AMM
+
+- **Prices that mean something**: a pm-AMM Yes price is a probability, so five strikes around the day's center give a full forecast curve of the H100 average, not just one bet.
+- **Liquidity that fits a market that ends**: the dynamic pm-AMM shrinks its liquidity as the day runs out, which keeps the liquidity provider's expected loss even over the day. A constant product pool would lose most of it in the last hours, when the outcome is nearly known.
+- **Clamp supplies what the pm-AMM lacks**: the pm-AMM is binary and has no oracle. Clamp gives it a checkable one, the settled on-chain average of the Clamp Index, so every market resolves from public data.
+
+## How the price lock works
 
 One USDC mints one **UP** claim and one **DOWN** claim on the average GPU rental price of a period. At the end of the period:
 
@@ -259,7 +278,20 @@ Watch the [demo video](https://youtu.be/PhKu4WqLRS8) (1:37, real devnet state), 
 8. **Vault**: deposit tUSDC and see the share price, idle USDC and active series.
 9. **Price markets** (`/markets`): claim test mUSDC, buy Yes or No on the H100 average of the day, and see the forecast on the H100 index page. Winnings are claimed from Positions after the series settles.
 
-## Built before and during the hackathon
+## Built during the Solana Perps and Prediction Markets hackathon
+
+Work for this hackathon started on **7 December 2026** (see `git log --since=2026-12-07` for every commit and its date). Everything below is new; the index, the claim market and the locks came from the earlier work listed after it.
+
+| Area | Built 7 to 8 December |
+|---|---|
+| **Price market ladder** | Five pm-AMM markets per H100 daily series: strikes half a sigma apart around the series center (sigma from 15 settled days), seed price `Phi`, 200 mUSDC each, created by the worker tick ([spec 16](docs/product-spec.md), `backend/src/ladder.ts`) |
+| **Resolution from the Clamp Index** | After `settle_series`, the worker resolves each market from the settled on-chain average (Yes only when strictly above the strike), then reclaims its liquidity through `claim_lp_residuals` and `claim_winnings` |
+| **SDK `pm-amm` module** | Ladder strikes, seed price, implied forecast curve, quotes after the 2% fee, on-chain market discovery by name and authority (17 tests) |
+| **Web** | `/markets` (ladder, Yes or No buy and sell, mUSDC faucet), the forecast panel on the H100 index page, price market positions and claims, the live traction section on the landing page |
+| **Traction from chain data** | `GET /stats`: trades, wallets, volume and fees on the ladder markets, team wallets and the team's load test wallets reported apart |
+| **Hardening found by live tests** | Compute limits measured on devnet (a swap used 708k CU, an idle accrue 554k), accrue of open markets every tick so quotes stay fresh, a dedicated devnet RPC (Helius) after a 13 wallet load test hit the public RPC limits |
+
+## Built before and during the Dev3pack hackathon
 
 The Dev3pack Global Hackathon kicked off on 27 November 2026 at 22:00 WIB and closes on 29 November. Building earlier is allowed when the README says what was built before and what during. Dates come from the commit history and [docs/progress.md](docs/progress.md).
 
@@ -277,12 +309,12 @@ The Dev3pack Global Hackathon kicked off on 27 November 2026 at 22:00 WIB and cl
 
 - **Devnet and test USDC only.** No real funds, no mainnet deploy.
 - **Our own reporters.** The three reporters are run by the team. Every report is checkable against public raw files, but mainnet needs outside reporters with a bond or proofs.
-- **No user pilots yet.** Nobody outside the team has locked a real bill. That is next.
+- **Few outside users yet.** Nobody outside the team has locked a real bill. Invitations to trade the price markets went out on 8 December; the live count of outside traders is at [`/stats`](https://clamp-backend.vercel.app/stats). The team's own test wallets are reported apart and never counted.
 - **The RTX 4090 index moves little.** RunPod and Nosana post prices that change rarely, so several RTX 4090 series settled near the middle. The H100 class settles with a moving value.
 - **Your rate is not the index.** A lock follows the index, not your exact rate. The app shows how far your rate is from it.
 - **Front-running costs.** Someone who sees a provider price before the on-chain update can trade ahead of it. Bands are set wide to keep this small.
 - **Upgradeable program, hot admin key** on devnet. The raw file archive is controlled by the team: files cannot change without breaking their on-chain hash, but they can be deleted (raw files older than 20 days are pruned, their hashes stay on-chain).
-- **Price markets are resolved by our worker key.** The average comes from the Clamp program, but the pm-AMM only accepts a resolve from the market authority, which is the worker. Seed liquidity comes from the shared pm-AMM devnet faucet, which has a daily cap.
+- **Price markets are resolved by our worker key.** The average comes from the Clamp program, but the pm-AMM only accepts a resolve from the market authority, which is the worker. Seed liquidity comes from the shared pm-AMM devnet faucet, which has a daily cap. A trustless resolver (the Clamp program resolving through CPI with a PDA as market authority) is designed, not built.
 - **tUSDC has no token metadata**, so wallets show it as an unknown token.
 - **Not audited, not legal advice, not licensed.** Clamp is a hackathon project.
 
@@ -297,6 +329,7 @@ The full list with severities is in [docs/progress.md](docs/progress.md) under "
 | Backend | Node.js, TypeScript, Vercel functions, GitHub Actions and Netlify reporters |
 | Data | Supabase: Postgres tables for index history, `pg_cron` for the 15 minute tick, the `raw` storage bucket for the reporters' raw files |
 | Web app | Next.js, React, Tailwind, Solana wallet adapter (Wallet Standard) |
+| RPC | Helius devnet RPC for the web app and the backend (since 8 December) |
 | Providers | Vast.ai, RunPod, Akash, Nosana |
 
 ## Getting started
