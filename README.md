@@ -157,7 +157,7 @@ sequenceDiagram
     Note over P: trading ends at the series close_ts
     K->>C: settle_series (average from on-chain running sums)
     K->>P: resolve_market: Yes only if avg > strike
-    K->>P: withdraw liquidity, redeem, mUSDC seeds the next ladder
+    K->>P: claim LP residuals, redeem, mUSDC seeds the next ladder
     T->>P: claim_winnings
 ```
 
