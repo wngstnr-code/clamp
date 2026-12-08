@@ -311,6 +311,13 @@ Real devnet transactions.
 | Open a Bill Lock from the web app, sized from a real Vast.ai bill | [`3tTLW6ss…1h7jin`](https://explorer.solana.com/tx/3tTLW6ssbjW33XxQXz3iQycNu28cfdV3VUd15KEMWFod7SUKNeH7FP5Vnrtw9Gbb5iHYRijiegm7sxhr881h7jin?cluster=devnet) |
 | Auto-roll of a lock into the next series, sent by the crank | [`3RYNybAR…4yHN`](https://explorer.solana.com/tx/3RYNybARSUmdEe5mtxLwxvJaegUHy3UZUUPYsXTZLbDApKuw53pzxtyMPzeJ3Dfk2wYy3it6oEbQo5C6ZzvB4yHN?cluster=devnet) |
 | Close a Bill Lock sized from the first real bill (M3) | [`2Am8e9KP…cJvw7`](https://explorer.solana.com/tx/2Am8e9KPrwoHNArD9Ap93v44LXbbypEsBTbr8s3D6okkEpW3LBk6ebYFP1eK2sdDzMyAvgSM51dkcJRL2Y3cJvw7?cluster=devnet) |
+| Price markets: the worker opens the H100 ladder market "avg above $2.64" for 8 December, seeded at 86.79% | [`3G5JAXRc…sPWMU`](https://explorer.solana.com/tx/3G5JAXRcWSi2DbVhcEotGp7WVxqntvhwq3Wac3Sq6kaHV7HBzfmLJv69wtrpeM5PYv3G9ns3mnoHmUF5e3XsPWMU?cluster=devnet) |
+| Price markets: buy 5 mUSDC of Yes on $2.64 from a browser wallet on the live site (team wallet) | [`2FJvBpRh…Wo2Ss`](https://explorer.solana.com/tx/2FJvBpRhjT4Jz7fVYzc5XaXgS7HpRwJ3xzMwGkvnRKA8u4xDzPzLtyRbZzdr8ahS8S2xiuAqe2Mr9DmdJsHWo2Ss?cluster=devnet) |
+| Price markets, 5 minute test market: `resolve_market` | [`27FMFoCD…zVE7k`](https://explorer.solana.com/tx/27FMFoCDGKjXAoNEkgdqVH6NkEMpeBu6Q8Hg8HUZCtNnfUiDzG5uS2YV8viovV2EtEbUkGapwd9LPCqbCi9zVE7k?cluster=devnet) |
+| Price markets, same test market: `claim_lp_residuals` reclaims the seed liquidity | [`41uwT1YH…ZULGR`](https://explorer.solana.com/tx/41uwT1YHRqeYTnZpkrFMm6cv76UJKK8emK3TyXaadz3x75wsPrbjTFXRMTpzduwGRif3jcoWaqU6toV2hySZULGR?cluster=devnet) |
+| Price markets, same test market: `claim_winnings` turns the winning side back into mUSDC | [`4Bapa7cy…FuhKp`](https://explorer.solana.com/tx/4Bapa7cyWxgx48ufh71158EyFkV7K9BqN8Ako2sVTxK1JqHkri52uWnf3xTigxcDu3kZr53rgT6BLeQbT88FuhKp?cluster=devnet) |
+
+The first real ladder resolves after the H100 daily series of 8 December settles (9 December 00:16 WIB, 17:16 UTC on the 8th); the worker logs every step in the `crank_runs` table.
 
 Check any index report against its raw provider files: `pnpm --filter @clamp/backend verify <signature>`.
 
